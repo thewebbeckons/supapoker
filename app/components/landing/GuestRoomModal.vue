@@ -3,7 +3,7 @@ import type { Room } from "~/types/room";
 
 const open = defineModel<boolean>({ default: false });
 const { user, guestRoomId, refresh } = useCurrentUser();
-const posthog = usePostHog();
+const insightFlare = useInsightFlare();
 const toast = useToast();
 const step = ref<1 | 2>(1);
 const name = ref("");
@@ -66,7 +66,7 @@ async function createRoom() {
         displayName: displayName.value,
       },
     });
-    posthog?.capture("guest_room_created");
+    insightFlare.track("guest_room_created");
     await refresh();
     open.value = false;
     await navigateTo(`/rooms/${room.id}`);

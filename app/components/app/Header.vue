@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 	const { landing = false } = defineProps<{ landing?: boolean }>();
 	const { user, loggedIn, isRegistered, guestRoomId, signOut } = useCurrentUser();
-	const posthog = usePostHog();
+	const insightFlare = useInsightFlare();
 	const route = useRoute();
 	const guestUpgradeRedirect = computed(() => guestRoomId.value
 		? `/rooms/${guestRoomId.value}`
@@ -13,10 +13,10 @@
 	});
 
 	async function logout() {
-		posthog?.capture("user_logged_out");
-		posthog?.reset();
+		insightFlare.track("user_logged_out");
 		await signOut();
-		await navigateTo("/");
+		// Reloading clears InsightFlare's in-memory user association.
+		await navigateTo("/", { external: true });
 	}
 
 	const items = [

@@ -20,7 +20,7 @@ definePageMeta({
 
 const { user } = useCurrentUser();
 const toast = useToast();
-const posthog = usePostHog();
+const insightFlare = useInsightFlare();
 const search = ref("");
 const isCreateRoomModalOpen = ref(false);
 const isCreatingRoom = ref(false);
@@ -87,7 +87,7 @@ async function createRoom() {
       },
     });
 
-    posthog?.capture("room_created", { card_deck_id: newRoomCardDeckId.value });
+    insightFlare.track("room_created", { card_deck_id: newRoomCardDeckId.value });
 
     toast.add({
       title: "Room Created",
