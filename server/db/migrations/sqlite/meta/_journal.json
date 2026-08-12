@@ -43,6 +43,13 @@
       "when": 1784998453579,
       "tag": "0005_equal_rhodey",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1786414491670,
+      "tag": "0006_mute_jack_power",
+      "breakpoints": true
     }
   ]
 }

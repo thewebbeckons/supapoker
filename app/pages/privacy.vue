@@ -50,6 +50,11 @@ const lastUpdated = 'August 10, 2026'
                             When you are signed in, analytics activity may be associated with your account ID and
                             display name.
                         </li>
+                        <li>
+                            InsightFlare retains filterable analytics data, including any associated account ID and
+                            display name, for up to one year. Older data may be compressed and retained for trend
+                            reporting but cannot be filtered.
+                        </li>
                         <li>Product events may include room or story IDs and the estimate selected during a vote.</li>
                     </ul>
                 </section>

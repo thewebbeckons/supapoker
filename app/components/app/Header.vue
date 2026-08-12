@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 	const { landing = false } = defineProps<{ landing?: boolean }>();
 	const { user, loggedIn, isRegistered, guestRoomId, signOut } = useCurrentUser();
-	const insightFlare = useInsightFlare();
+	const trackNavigationEvent = useInsightFlareNavigationTracker();
 	const route = useRoute();
 	const guestUpgradeRedirect = computed(() => guestRoomId.value
 		? `/rooms/${guestRoomId.value}`
@@ -13,8 +13,9 @@
 	});
 
 	async function logout() {
-		insightFlare.track("user_logged_out");
+		const analytics = trackNavigationEvent("user_logged_out");
 		await signOut();
+		await analytics;
 		// Reloading clears InsightFlare's in-memory user association.
 		await navigateTo("/", { external: true });
 	}

@@ -24,8 +24,10 @@ export default defineNuxtConfig({
     "@nuxt/hints",
     "nuxt-email-renderer",
     "evlog/nuxt",
+    "@evlog/nuxthub",
   ],
   evlog: {
+    retention: "7d",
     env: {
       service: "supapoker",
     },
