@@ -29,6 +29,7 @@
     "image-meta": "^0.2.2",
     "nuxt": "^4.5.1",
     "nuxt-email-renderer": "^2.8.0",
+    "nuxt-security": "^2.6.0",
     "posthog-node": "^5.46.0",
     "vue": "latest",
     "vue-router": "latest",
