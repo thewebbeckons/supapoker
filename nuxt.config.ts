@@ -18,14 +18,16 @@ export default defineNuxtConfig({
   },
   modules: [
     "@nuxt/ui",
+    "@nuxt/scripts",
     "@nuxthub/core",
     "@vueuse/nuxt",
     "@nuxt/hints",
     "nuxt-email-renderer",
     "evlog/nuxt",
-    "@posthog/nuxt",
+    "@evlog/nuxthub",
   ],
   evlog: {
+    retention: "7d",
     env: {
       service: "supapoker",
     },
@@ -60,8 +62,8 @@ export default defineNuxtConfig({
   },
   $production: {
     evlog: {
-      // Browser-only: suppresses client logs in devtools. Server output stays on
-      // so Workers Logs keeps a fallback view if the PostHog drain fails.
+      // Browser-only: suppress client logs in devtools. Server output remains
+      // available in Workers Logs.
       console: false,
       sampling: {
         rates: {
@@ -97,32 +99,12 @@ export default defineNuxtConfig({
     betterAuthSecret: requireEnv("BETTER_AUTH_SECRET"),
     githubClientId: requireEnv("GITHUB_CLIENT_ID"),
     githubClientSecret: requireEnv("GITHUB_CLIENT_SECRET"),
-    posthog: {
-      apiKey: "",
-      host: "https://us.i.posthog.com",
-    },
     turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY || "",
     maintenanceSecret: process.env.MAINTENANCE_SECRET || "",
     emailFrom: process.env.EMAIL_FROM || "SupaPoker <noreply@example.com>",
     public: {
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || "",
       turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY || "",
-      posthog: {
-        publicKey: process.env.NUXT_PUBLIC_POSTHOG_PROJECT_TOKEN || "",
-        host: process.env.NUXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com",
-      },
-    },
-  },
-  posthogConfig: {
-    publicKey: process.env.NUXT_PUBLIC_POSTHOG_PROJECT_TOKEN || "",
-    host: process.env.NUXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com",
-    clientConfig: {
-      capture_pageview: true,
-      capture_exceptions: true,
-      __add_tracing_headers: ["localhost", "supapoker.dev"],
-    },
-    serverConfig: {
-      enableExceptionAutocapture: true,
     },
   },
   nitro: {

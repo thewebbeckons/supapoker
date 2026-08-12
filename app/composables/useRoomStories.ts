@@ -16,6 +16,7 @@ export function useRoomStories(
   isEnabled: Ref<boolean> = ref(true),
 ) {
   const toast = useToast();
+  const insightFlare = useInsightFlare();
   const sourceStories = realtime.stories;
   const pendingStoryAction = ref<PendingStoryAction | null>(null);
   let nextActionId = 0;
@@ -70,10 +71,30 @@ export function useRoomStories(
     };
 
     try {
-      await $fetch(`/api/rooms/${toValue(roomId)}/actions`, {
-        method: "POST",
-        body: { type, storyId },
-      });
+      const result = await $fetch<{ average?: number | null; voteCount?: number }>(
+        `/api/rooms/${toValue(roomId)}/actions`,
+        {
+          method: "POST",
+          body: { type, storyId },
+        },
+      );
+
+      if (type === "stopVote") {
+        insightFlare.track("vote_revealed", {
+          room_id: toValue(roomId),
+          story_id: storyId,
+          vote_count: result.voteCount,
+          vote_average: result.average,
+        });
+      } else if (type === "completeStory") {
+        insightFlare.track("story_completed", {
+          room_id: toValue(roomId),
+          story_id: storyId,
+          vote_count: result.voteCount,
+          final_estimate: result.average,
+        });
+      }
+
       await refreshStories();
     } catch (error: any) {
       toast.add({

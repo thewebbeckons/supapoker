@@ -1,10 +1,10 @@
 <script setup lang="ts">
 const { user, ready } = useCurrentUser();
-const posthog = usePostHog();
+const insightFlare = useInsightFlare();
 
 watch([user, ready], ([currentUser, isReady]) => {
   if (isReady && currentUser && !currentUser.isAnonymous) {
-    posthog?.identify(currentUser.id, { name: currentUser.name });
+    insightFlare.identify(currentUser.id, { name: currentUser.name });
   }
 }, { immediate: true });
 </script>

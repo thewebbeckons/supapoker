@@ -6,7 +6,7 @@ useHead({
     ]
 })
 
-const lastUpdated = 'February 8, 2026'
+const lastUpdated = 'August 10, 2026'
 </script>
 <template>
     <UContainer class="py-12 max-w-3xl">
@@ -36,15 +36,26 @@ const lastUpdated = 'February 8, 2026'
                 <section class="space-y-4 mt-8">
                     <h2 class="text-xl font-semibold">Analytics</h2>
                     <p>
-                        We use <a href="https://withcabin.com" target="_blank" rel="noopener noreferrer"
-                            class="text-primary hover:underline">Cabin</a> for our web analytics. Cabin is a
-                        privacy-first analytics platform that is designed to respect your digital rights.
+                        We use a self-hosted instance of <a href="https://github.com/RavelloH/InsightFlare"
+                            target="_blank" rel="noopener noreferrer"
+                            class="text-primary hover:underline">InsightFlare</a> for privacy-friendly web analytics.
+                        It measures visits, site performance, and a small set of product interactions so we can improve
+                        Supapoker.
                     </p>
                     <ul class="list-disc pl-5 space-y-2 text-gray-600 dark:text-gray-300">
                         <li>No cookies are used for analytics purposes.</li>
-                        <li>No personal data is collected or stored.</li>
                         <li>No cross-site tracking.</li>
-                        <li>Everything is 100% GDPR, CCPA, and PECR compliant.</li>
+                        <li>Raw IP addresses are not stored; Cloudflare is used for location resolution.</li>
+                        <li>
+                            When you are signed in, analytics activity may be associated with your account ID and
+                            display name.
+                        </li>
+                        <li>
+                            InsightFlare retains filterable analytics data, including any associated account ID and
+                            display name, for up to one year. Older data may be compressed and retained for trend
+                            reporting but cannot be filtered.
+                        </li>
+                        <li>Product events may include room or story IDs and the estimate selected during a vote.</li>
                     </ul>
                 </section>
 

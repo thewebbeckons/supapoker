@@ -10,7 +10,7 @@ const route = useRoute();
 const toast = useToast();
 const submittedEmail = ref("");
 const { user } = useCurrentUser();
-const posthog = usePostHog();
+const insightFlare = useInsightFlare();
 const { pending: githubPending, signInWithGithub } = useGithubSignIn("signup");
 const {
   token: turnstileToken,
@@ -83,7 +83,7 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
 
   submittedEmail.value = payload.data.email;
   state.password = "";
-  posthog?.capture("user_signed_up", { method: "email" });
+  insightFlare.track("user_signed_up", { method: "email" });
 
   toast.add({
     title: "Check your email",

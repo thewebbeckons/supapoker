@@ -1,12 +1,12 @@
 export function useGithubSignIn(page: "login" | "signup") {
   const toast = useToast();
-  const posthog = usePostHog();
+  const trackNavigationEvent = useInsightFlareNavigationTracker();
   const pending = ref(false);
 
   async function signInWithGithub(callbackURL: string) {
     if (pending.value) return;
     pending.value = true;
-    posthog?.capture("github_login_initiated", { page });
+    await trackNavigationEvent("github_login_initiated", { page });
 
     try {
       const result = await authClient.signIn.social({ provider: "github", callbackURL });
