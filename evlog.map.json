@@ -1,0 +1,1145 @@
+{
+  "version": 1,
+  "generatedAt": "2026-07-29T00:34:33.717Z",
+  "framework": "nuxt",
+  "projectName": "supapoker",
+  "score": 100,
+  "routes": [
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/",
+      "file": "app/pages/index.vue",
+      "handler": null,
+      "id": "8e327f197322",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/account",
+      "file": "app/pages/account.vue",
+      "handler": null,
+      "id": "ee3799615d9e",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": null,
+      "path": "/api/auth/:auth*",
+      "file": "server/api/auth/[...auth].ts",
+      "handler": {
+        "line": 15,
+        "column": 0
+      },
+      "id": "29d5151244b1",
+      "checks": {
+        "structured-errors": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "audit": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "auth: path says \"auth\""
+        ]
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/avatars/:pathname*",
+      "file": "server/api/avatars/[...pathname].get.ts",
+      "handler": {
+        "line": 4,
+        "column": 0
+      },
+      "id": "f8a760518fb1",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/internal/maintenance/guests",
+      "file": "server/api/internal/maintenance/guests.post.ts",
+      "handler": {
+        "line": 18,
+        "column": 0
+      },
+      "id": "ad9f5376d17e",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/profile",
+      "file": "server/api/profile.get.ts",
+      "handler": {
+        "line": 5,
+        "column": 0
+      },
+      "id": "d6b09cd3d85d",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "PATCH",
+      "path": "/api/profile",
+      "file": "server/api/profile.patch.ts",
+      "handler": {
+        "line": 15,
+        "column": 0
+      },
+      "id": "98e359d6e773",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/profile.patch.ts",
+            "line": 46
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "medium",
+        "reasons": [
+          "pii: write operation with sensitive fields"
+        ]
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/profile/avatar",
+      "file": "server/api/profile/avatar.post.ts",
+      "handler": {
+        "line": 5,
+        "column": 0
+      },
+      "id": "4280648c66d8",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        },
+        "error-handling": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/profile/avatar.post.ts",
+            "line": 58
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "medium",
+        "reasons": [
+          "pii: write operation with sensitive fields"
+        ]
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/rooms",
+      "file": "server/api/rooms/index.get.ts",
+      "handler": {
+        "line": 5,
+        "column": 0
+      },
+      "id": "30a2edb4c004",
+      "checks": {
+        "structured-errors": {
+          "status": "n/a"
+        },
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/rooms",
+      "file": "server/api/rooms/index.post.ts",
+      "handler": {
+        "line": 32,
+        "column": 0
+      },
+      "id": "b76a455d9dea",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        },
+        "error-handling": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/index.post.ts",
+            "line": 82
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "DELETE",
+      "path": "/api/rooms/:roomId",
+      "file": "server/api/rooms/[roomId].delete.ts",
+      "handler": {
+        "line": 5,
+        "column": 0
+      },
+      "id": "ab3f523e8f23",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        },
+        "error-handling": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/[roomId].delete.ts",
+            "line": 28
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/rooms/:roomId",
+      "file": "server/api/rooms/[roomId].get.ts",
+      "handler": {
+        "line": 3,
+        "column": 0
+      },
+      "id": "f9bb4c82e379",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "PATCH",
+      "path": "/api/rooms/:roomId",
+      "file": "server/api/rooms/[roomId].patch.ts",
+      "handler": {
+        "line": 12,
+        "column": 0
+      },
+      "id": "9ee3bdd4e678",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/[roomId].patch.ts",
+            "line": 70
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/rooms/:roomId/actions",
+      "file": "server/api/rooms/[roomId]/actions.post.ts",
+      "handler": {
+        "line": 14,
+        "column": 0
+      },
+      "id": "33a4eaf4ff95",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/[roomId]/actions.post.ts",
+            "line": 80
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/rooms/:roomId/invite",
+      "file": "server/api/rooms/[roomId]/invite.get.ts",
+      "handler": {
+        "line": 3,
+        "column": 0
+      },
+      "id": "cd54b7e631ad",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/rooms/:roomId/join",
+      "file": "server/api/rooms/[roomId]/join.post.ts",
+      "handler": {
+        "line": 9,
+        "column": 0
+      },
+      "id": "7673500a88eb",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/[roomId]/join.post.ts",
+            "line": 48
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/rooms/:roomId/snapshot",
+      "file": "server/api/rooms/[roomId]/snapshot.get.ts",
+      "handler": {
+        "line": 3,
+        "column": 0
+      },
+      "id": "812e95e9ca73",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/rooms/:roomId/socket",
+      "file": "server/api/rooms/[roomId]/socket.get.ts",
+      "handler": {
+        "line": 4,
+        "column": 0
+      },
+      "id": "b402ccd4b3fa",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/rooms/:roomId/stories",
+      "file": "server/api/rooms/[roomId]/stories/index.get.ts",
+      "handler": {
+        "line": 3,
+        "column": 0
+      },
+      "id": "4cb7d34178ed",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/rooms/:roomId/stories",
+      "file": "server/api/rooms/[roomId]/stories/index.post.ts",
+      "handler": {
+        "line": 10,
+        "column": 0
+      },
+      "id": "1b7e92de924d",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/[roomId]/stories/index.post.ts",
+            "line": 47
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "DELETE",
+      "path": "/api/rooms/:roomId/stories/:storyId",
+      "file": "server/api/rooms/[roomId]/stories/[storyId].delete.ts",
+      "handler": {
+        "line": 5,
+        "column": 0
+      },
+      "id": "17ef24f7a0b1",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/[roomId]/stories/[storyId].delete.ts",
+            "line": 27
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "PATCH",
+      "path": "/api/rooms/:roomId/stories/:storyId",
+      "file": "server/api/rooms/[roomId]/stories/[storyId].patch.ts",
+      "handler": {
+        "line": 10,
+        "column": 0
+      },
+      "id": "c33b28ed1d40",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {
+        "audit-coverage": {
+          "status": "fail",
+          "message": "changes state with no audit record — the project records audit events elsewhere",
+          "evidence": {
+            "file": "server/api/rooms/[roomId]/stories/[storyId].patch.ts",
+            "line": 33
+          }
+        }
+      },
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/rooms/:roomId/stories/:storyId/votes",
+      "file": "server/api/rooms/[roomId]/stories/[storyId]/votes.get.ts",
+      "handler": {
+        "line": 5,
+        "column": 0
+      },
+      "id": "a7257a26cf5d",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "POST",
+      "path": "/api/rooms/:roomId/stories/:storyId/votes",
+      "file": "server/api/rooms/[roomId]/stories/[storyId]/votes.post.ts",
+      "handler": {
+        "line": 11,
+        "column": 0
+      },
+      "id": "6213faef1db7",
+      "checks": {
+        "audit": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/session",
+      "file": "server/api/session.get.ts",
+      "handler": {
+        "line": 5,
+        "column": 0
+      },
+      "id": "4004f7b2d8c8",
+      "checks": {
+        "structured-errors": {
+          "status": "n/a"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "wide-event": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "audit": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "auth: path says \"session\""
+        ]
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/confirm",
+      "file": "app/pages/(auth)/confirm.vue",
+      "handler": null,
+      "id": "b59f64d7ef37",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/forgot-password",
+      "file": "app/pages/(auth)/forgot-password.vue",
+      "handler": null,
+      "id": "b440a05a9e42",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "auth: path says \"password\""
+        ]
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/hero-concepts",
+      "file": "app/pages/hero-concepts.vue",
+      "handler": null,
+      "id": "c09027e844f6",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/login",
+      "file": "app/pages/(auth)/login.vue",
+      "handler": null,
+      "id": "03ca2a9a9224",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "auth: path says \"login\""
+        ]
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/privacy",
+      "file": "app/pages/privacy.vue",
+      "handler": null,
+      "id": "667b21473ab2",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/reset-password",
+      "file": "app/pages/(auth)/reset-password.vue",
+      "handler": null,
+      "id": "577f8fb9da2c",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "auth: path says \"password\""
+        ]
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/rooms",
+      "file": "app/pages/rooms/index.vue",
+      "handler": null,
+      "id": "5a534e7f8e9b",
+      "checks": {
+        "page-error-handling": {
+          "status": "fail",
+          "message": "useAsyncData() without error handling — the page breaks when it fails",
+          "evidence": {
+            "file": "app/pages/rooms/index.vue",
+            "line": 47
+          }
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 80
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/rooms/:id",
+      "file": "app/pages/rooms/[id].vue",
+      "handler": null,
+      "id": "1fa3fa8223ec",
+      "checks": {
+        "page-error-handling": {
+          "status": "pass"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "framework": "nuxt",
+      "kind": "page",
+      "method": null,
+      "path": "/signup",
+      "file": "app/pages/(auth)/signup.vue",
+      "handler": null,
+      "id": "3e783677d60e",
+      "checks": {
+        "page-error-handling": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "high",
+        "reasons": [
+          "auth: path says \"signup\""
+        ]
+      },
+      "score": 100
+    }
+  ]
+}
