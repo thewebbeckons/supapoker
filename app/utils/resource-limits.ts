@@ -1,0 +1,7 @@
+export const MAX_OWNED_ROOMS_PER_USER = 20;
+export const ROOM_CREATION_RATE_LIMIT = 5;
+export const ROOM_CREATION_RATE_WINDOW_MS = 60 * 60 * 1000;
+export const MAX_STORIES_PER_ROOM = 200;
+export const MAX_PARTICIPANTS_PER_ROOM = 50;
+export const MAX_PROFILE_SYNC_ROOMS = 50;
+export const ROOM_SYNC_CONCURRENCY = 4;

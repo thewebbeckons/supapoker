@@ -13,6 +13,7 @@ export default defineEventHandler(async (event) => {
 
   await requireRoomAdmin(roomId, user.id);
   const body = await readValidatedBody(event, createStoriesSchema.parse);
+  await enforceStoryCapacity(roomId, body.titles.length);
   const [sortOrderRow] = await db
     .select({ value: max(schema.stories.sortOrder) })
     .from(schema.stories)
@@ -30,7 +31,11 @@ export default defineEventHandler(async (event) => {
     updatedAt: now,
   }));
 
-  await db.insert(schema.stories).values(rows);
+  try {
+    await db.insert(schema.stories).values(rows);
+  } catch (error) {
+    rethrowDatabaseRoomLimit(error);
+  }
   await syncRoomSession(event, roomId);
 
   setResponseStatus(event, 201);

@@ -106,6 +106,14 @@ export const rooms = sqliteTable("rooms", {
   cardValues: text("card_values").notNull().default('["0","0.5","1","2","3","5","8","13","20","40","100","?","☕"]'),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+}, table => ({
+  adminUserIdIdx: index("rooms_admin_user_id_idx").on(table.adminUserId),
+}));
+
+export const roomCreationRateLimits = sqliteTable("room_creation_rate_limits", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  windowStartedAt: integer("window_started_at", { mode: "timestamp" }).notNull(),
+  count: integer("count").notNull(),
 });
 
 export const roomParticipants = sqliteTable(
@@ -117,6 +125,7 @@ export const roomParticipants = sqliteTable(
   },
   table => ({
     pk: primaryKey({ columns: [table.roomId, table.userId] }),
+    userIdIdx: index("room_participants_user_id_idx").on(table.userId),
   }),
 );
 
