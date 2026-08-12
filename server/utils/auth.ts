@@ -53,6 +53,7 @@ const CAPTCHA_ENDPOINTS = [
   "/sign-in/email",
   "/sign-in/anonymous",
   "/request-password-reset",
+  "/send-verification-email",
 ];
 
 /**
