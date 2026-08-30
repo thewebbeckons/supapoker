@@ -6,15 +6,8 @@ export interface AppEnv {
   ROOM_SESSION?: DurableObjectNamespace<RoomSession>;
   MAINTENANCE_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
-  EMAIL?: {
-    send(message: {
-      to: string | string[];
-      from: { email: string; name?: string };
-      subject: string;
-      html: string;
-      text: string;
-    }): Promise<unknown>;
-  };
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
 }
 
 export function getCloudflareEnv(event: H3Event): AppEnv {

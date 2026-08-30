@@ -21,7 +21,7 @@ This repository is a Nuxt 4 planning poker app deployed to Cloudflare.
 - NuxtHub D1 for durable data
 - NuxtHub blob/R2 for avatars
 - Better Auth for email/password and GitHub login
-- Cloudflare Email Service for transactional email
+- Resend for transactional email
 - Cloudflare Durable Objects for room realtime state
 
 ## Notes

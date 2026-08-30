@@ -103,6 +103,7 @@ export default defineNuxtConfig({
     },
     turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY || "",
     maintenanceSecret: process.env.MAINTENANCE_SECRET || "",
+    resendApiKey: process.env.RESEND_API_KEY || "",
     emailFrom: process.env.EMAIL_FROM || "SupaPoker <noreply@example.com>",
     public: {
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || "",

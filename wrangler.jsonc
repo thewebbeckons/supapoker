@@ -21,12 +21,6 @@
 	"triggers": {
 		"crons": ["17 3 * * *"],
 	},
-	"send_email": [
-		{
-			"name": "EMAIL",
-			"remote": true,
-		},
-	],
 	"vars": {
 		"NUXT_PUBLIC_SITE_URL": "https://supapoker.dev",
 		"EMAIL_FROM": "SupaPoker <noreply@supapoker.dev>",

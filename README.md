@@ -9,7 +9,7 @@ A real-time Planning Poker application built with Nuxt 4, Cloudflare, NuxtHub, B
 - Real-time room presence and voting powered by Cloudflare Durable Objects.
 - D1-backed rooms, profiles, story history, and vote snapshots through NuxtHub.
 - Avatar uploads stored in R2 through NuxtHub blob.
-- Transactional email through Cloudflare Email Service.
+- Transactional email through Resend.
 
 ## Setup
 
@@ -24,6 +24,7 @@ BETTER_AUTH_SECRET=your-secret-at-least-32-characters
 GITHUB_CLIENT_ID=your-github-oauth-client-id
 GITHUB_CLIENT_SECRET=your-github-oauth-client-secret
 NUXT_PUBLIC_SITE_URL=http://localhost:8787
+RESEND_API_KEY=re_your_api_key
 EMAIL_FROM=SupaPoker <noreply@your-domain.com>
 ```
 
@@ -55,7 +56,13 @@ The app uses these Cloudflare bindings:
 - D1 through NuxtHub `hub.db`
 - R2 through NuxtHub `hub.blob`
 - `ROOM_SESSION` Durable Object for room realtime state
-- `EMAIL` Cloudflare Email Service binding
+
+Transactional email is sent through Resend. Verify the sender domain in Resend, then add the
+production API key as an encrypted Worker secret:
+
+```bash
+pnpm wrangler secret put RESEND_API_KEY
+```
 
 Useful commands:
 
