@@ -5,9 +5,24 @@ import { db, schema } from "hub:db";
 export default defineEventHandler(async (event) => {
   const log = useLogger(event);
   const user = await requireRegisteredAppUser(event);
-  const contentLength = Number(getRequestHeader(event, "content-length") ?? 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_AVATAR_REQUEST_BYTES) {
-    throw createError({ statusCode: 413, message: "Avatar upload request is too large." });
+
+  const stream = getUnconsumedRequestBodyStream(event);
+  if (!stream) {
+    throw createError({ statusCode: 400, message: "Avatar file is required." });
+  }
+
+  try {
+    const body = await readRequestBodyWithLimit(
+      stream,
+      MAX_AVATAR_REQUEST_BYTES,
+      getRequestHeader(event, "content-length"),
+    );
+    cacheRequestBody(event, body);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      throw createError({ statusCode: 413, message: "Avatar upload request is too large." });
+    }
+    throw error;
   }
 
   const parts = await readMultipartFormData(event);
