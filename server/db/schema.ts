@@ -95,18 +95,24 @@ export const profiles = sqliteTable("profiles", {
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
 });
 
-export const rooms = sqliteTable("rooms", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  description: text("description"),
-  adminUserId: text("admin_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  cardDeckId: text("card_deck_id", {
-    enum: ["modified-fibonacci", "fibonacci", "t-shirt", "effort", "powers-of-two", "linear", "custom"],
-  }).notNull().default("modified-fibonacci"),
-  cardValues: text("card_values").notNull().default('["0","0.5","1","2","3","5","8","13","20","40","100","?","☕"]'),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-});
+export const rooms = sqliteTable(
+  "rooms",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description"),
+    adminUserId: text("admin_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    cardDeckId: text("card_deck_id", {
+      enum: ["modified-fibonacci", "fibonacci", "t-shirt", "effort", "powers-of-two", "linear", "custom"],
+    }).notNull().default("modified-fibonacci"),
+    cardValues: text("card_values").notNull().default('["0","0.5","1","2","3","5","8","13","20","40","100","?","☕"]'),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  },
+  table => ({
+    adminUserIdIdx: index("rooms_admin_user_id_idx").on(table.adminUserId),
+  }),
+);
 
 export const roomParticipants = sqliteTable(
   "room_participants",
@@ -117,6 +123,7 @@ export const roomParticipants = sqliteTable(
   },
   table => ({
     pk: primaryKey({ columns: [table.roomId, table.userId] }),
+    userIdIdx: index("room_participants_user_id_idx").on(table.userId),
   }),
 );
 
@@ -161,5 +168,6 @@ export const storyVoteSnapshots = sqliteTable(
   },
   table => ({
     pk: primaryKey({ columns: [table.storyId, table.userId] }),
+    userIdIdx: index("story_vote_snapshots_user_id_idx").on(table.userId),
   }),
 );
