@@ -11,12 +11,22 @@ function requireEnv(name: string): string {
   return value;
 }
 
+const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
+const posthogOrigin = new URL(posthogHost).origin;
+const posthogAssetOrigin = posthogOrigin === "https://us.i.posthog.com"
+  ? "https://us-assets.i.posthog.com"
+  : posthogOrigin === "https://eu.i.posthog.com"
+    ? "https://eu-assets.i.posthog.com"
+    : posthogOrigin;
+const posthogCspOrigins = [...new Set([posthogOrigin, posthogAssetOrigin])];
+
 export default defineNuxtConfig({
   compatibilityDate: "2026-06-14",
   devtools: {
     enabled: true,
   },
   modules: [
+    "nuxt-security",
     "@nuxt/ui",
     "@nuxthub/core",
     "@vueuse/nuxt",
@@ -77,6 +87,59 @@ export default defineNuxtConfig({
   ui: {
     colorMode: false,
   },
+  security: {
+    headers: {
+      // Turnstile is a cross-origin iframe, so cross-origin isolation cannot be
+      // enabled without making the challenge dependent on its response headers.
+      crossOriginEmbedderPolicy: false,
+      contentSecurityPolicy: {
+        "default-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "connect-src": [
+          "'self'",
+          process.env.NODE_ENV === "development" ? "ws:" : "wss:",
+          ...posthogCspOrigins,
+        ],
+        "font-src": ["'self'", "data:"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
+        "frame-src": ["https://challenges.cloudflare.com"],
+        "img-src": [
+          "'self'",
+          "blob:",
+          "data:",
+          "https://api.dicebear.com",
+          "https://avatars.githubusercontent.com",
+        ],
+        "manifest-src": ["'self'"],
+        "media-src": ["'self'"],
+        "object-src": ["'none'"],
+        "script-src": [
+          "'self'",
+          "'unsafe-inline'",
+          "'strict-dynamic'",
+          "'nonce-{{nonce}}'",
+          "https://challenges.cloudflare.com",
+          ...posthogCspOrigins,
+        ],
+        "script-src-attr": ["'none'"],
+        // Vue uses inline style bindings for dynamic room UI state.
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "worker-src": ["'self'", "blob:"],
+        "upgrade-insecure-requests": process.env.NODE_ENV === "production",
+      },
+      referrerPolicy: "strict-origin-when-cross-origin",
+      xFrameOptions: "DENY",
+    },
+    // Existing APIs already enforce their own request constraints. Keep this
+    // module focused on browser response hardening to avoid changing API behavior.
+    requestSizeLimiter: false,
+    rateLimiter: false,
+    xssValidator: false,
+    corsHandler: false,
+    allowedMethodsRestricter: false,
+    removeLoggers: false,
+  },
   css: ["~/assets/css/main.css"],
   hub: {
     db: {
@@ -110,13 +173,13 @@ export default defineNuxtConfig({
       turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY || "",
       posthog: {
         publicKey: process.env.NUXT_PUBLIC_POSTHOG_PROJECT_TOKEN || "",
-        host: process.env.NUXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com",
+        host: posthogHost,
       },
     },
   },
   posthogConfig: {
     publicKey: process.env.NUXT_PUBLIC_POSTHOG_PROJECT_TOKEN || "",
-    host: process.env.NUXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com",
+    host: posthogHost,
     clientConfig: {
       capture_pageview: true,
       capture_exceptions: true,
