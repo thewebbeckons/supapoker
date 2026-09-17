@@ -6,6 +6,7 @@ import {
   ROOM_SESSION_USER_HEADER,
 } from "~/utils/room-realtime";
 import type { AppEnv } from "./utils/cloudflare";
+import { isVersionedAvatarRequest } from "./utils/http-cache";
 import { RoomSession } from "./durable-objects/room-session";
 
 interface CloudflareEnv extends AppEnv {
@@ -23,6 +24,18 @@ const WEBSOCKET_HEADERS = [
   "sec-websocket-protocol",
   "sec-websocket-version",
 ];
+
+async function storeAvatarInCache(request: Request, response: Response): Promise<void> {
+  try {
+    await caches.default.put(request, response);
+  } catch (error) {
+    console.error(JSON.stringify({
+      message: "avatar cache write failed",
+      path: new URL(request.url).pathname,
+      error: error instanceof Error ? error.message : String(error),
+    }));
+  }
+}
 
 async function authorizeRoomSocket(
   request: Request,
@@ -54,7 +67,18 @@ const handler = {
       && socketMatch;
 
     if (!isRoomSocket) {
-      return cloudflareHandler.fetch(request, env, context);
+      if (!isVersionedAvatarRequest(request)) {
+        return cloudflareHandler.fetch(request, env, context);
+      }
+
+      const cached = await caches.default.match(request);
+      if (cached) return cached;
+
+      const response = await cloudflareHandler.fetch(request, env, context);
+      if (response.ok) {
+        context.waitUntil(storeAvatarInCache(request, response.clone()));
+      }
+      return response;
     }
 
     const origin = request.headers.get("origin");

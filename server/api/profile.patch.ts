@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
     user_id: profile.userId,
     name: profile.name,
     avatarPath: profile.avatarPath,
-    avatar: avatarUrlFromPath(profile.avatarPath),
+    avatar: avatarUrlFromPath(profile.avatarPath, profile.updatedAt),
     email: user.email,
   };
 });

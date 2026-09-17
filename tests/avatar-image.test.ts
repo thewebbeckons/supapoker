@@ -9,6 +9,10 @@ import {
   validateProcessedAvatar,
   validateProcessedAvatarMetadata,
 } from "../server/utils/avatar.ts";
+import {
+  IMMUTABLE_AVATAR_CACHE_CONTROL,
+  isVersionedAvatarRequest,
+} from "../server/utils/http-cache.ts";
 
 test("centered avatar crops preserve the largest square", () => {
   assert.deepEqual(calculateCenteredSquareCrop(400, 200), {
@@ -70,4 +74,18 @@ test("invalid image bytes are rejected before storage", () => {
     validateProcessedAvatar(new TextEncoder().encode("not an image"), "image/webp") ?? "",
     /valid image/,
   );
+});
+
+test("only versioned avatar GETs use the Workers cache", () => {
+  assert.equal(IMMUTABLE_AVATAR_CACHE_CONTROL, "public, max-age=31536000, immutable");
+
+  const avatarUrl = "https://example.com/api/avatars/user/avatar.webp";
+  assert.equal(isVersionedAvatarRequest(new Request(`${avatarUrl}?t=1`)), true);
+  assert.equal(isVersionedAvatarRequest(new Request(avatarUrl)), false);
+  assert.equal(isVersionedAvatarRequest(new Request(`${avatarUrl}?t=`)), false);
+  assert.equal(isVersionedAvatarRequest(new Request(`${avatarUrl}?t=1&t=2`)), false);
+  assert.equal(isVersionedAvatarRequest(new Request("https://example.com/api/profile?t=1")), false);
+  assert.equal(isVersionedAvatarRequest(new Request(`${avatarUrl}?t=1`, {
+    method: "POST",
+  })), false);
 });
