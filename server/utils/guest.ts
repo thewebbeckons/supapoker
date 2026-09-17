@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, notExists, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, notExists, or } from "drizzle-orm";
 import { useLogger } from "evlog";
 import type { H3Event } from "h3";
 import { db, schema } from "hub:db";
@@ -60,6 +60,17 @@ export async function linkAnonymousAppData(
   const affectedRoomIds = new Set(participants.map(participant => participant.roomId));
   if (ownedRoom) affectedRoomIds.add(ownedRoom.roomId);
 
+  const permanentParticipants = participants.length > 0
+    ? await db
+        .select({ roomId: schema.roomParticipants.roomId })
+        .from(schema.roomParticipants)
+        .where(and(
+          eq(schema.roomParticipants.userId, permanentUserId),
+          inArray(schema.roomParticipants.roomId, participants.map(participant => participant.roomId)),
+        ))
+    : [];
+  const permanentParticipantRoomIds = new Set(permanentParticipants.map(participant => participant.roomId));
+
   const statements: any[] = [];
 
   if (profile) {
@@ -76,13 +87,23 @@ export async function linkAnonymousAppData(
   }
 
   for (const participant of participants) {
-    statements.push(
-      db.insert(schema.roomParticipants).values({
-        roomId: participant.roomId,
-        userId: permanentUserId,
-        joinedAt: participant.joinedAt,
-      }).onConflictDoNothing(),
-    );
+    if (permanentParticipantRoomIds.has(participant.roomId)) {
+      statements.push(
+        db.delete(schema.roomParticipants).where(and(
+          eq(schema.roomParticipants.roomId, participant.roomId),
+          eq(schema.roomParticipants.userId, anonymousUserId),
+        )),
+      );
+    } else {
+      statements.push(
+        db.update(schema.roomParticipants)
+          .set({ userId: permanentUserId })
+          .where(and(
+            eq(schema.roomParticipants.roomId, participant.roomId),
+            eq(schema.roomParticipants.userId, anonymousUserId),
+          )),
+      );
+    }
   }
 
   for (const snapshot of voteSnapshots) {
@@ -109,7 +130,6 @@ export async function linkAnonymousAppData(
 
   statements.push(
     db.delete(schema.storyVoteSnapshots).where(eq(schema.storyVoteSnapshots.userId, anonymousUserId)),
-    db.delete(schema.roomParticipants).where(eq(schema.roomParticipants.userId, anonymousUserId)),
     db.delete(schema.profiles).where(eq(schema.profiles.userId, anonymousUserId)),
     db.delete(schema.guestRoomOwnerships).where(eq(schema.guestRoomOwnerships.userId, anonymousUserId)),
   );

@@ -112,26 +112,33 @@ export default defineEventHandler(async (event) => {
     return mapRoom(room);
   }
 
-  const [createdRooms] = await db.batch([
-    db
-      .insert(schema.rooms)
-      .values({
-        id: roomId,
-        name: body.name,
-        description: body.description?.trim() || null,
-        adminUserId: user.id,
-        cardDeckId: body.cardDeckId,
-        cardValues: JSON.stringify(cardValues),
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning(),
-    db.insert(schema.roomParticipants).values({
-      roomId,
-      userId: user.id,
-      joinedAt: now,
-    }),
-  ]);
+  await enforceRoomCreationLimits(event, user.id);
+
+  let createdRooms: (typeof schema.rooms.$inferSelect)[];
+  try {
+    [createdRooms] = await db.batch([
+      db
+        .insert(schema.rooms)
+        .values({
+          id: roomId,
+          name: body.name,
+          description: body.description?.trim() || null,
+          adminUserId: user.id,
+          cardDeckId: body.cardDeckId,
+          cardValues: JSON.stringify(cardValues),
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning(),
+      db.insert(schema.roomParticipants).values({
+        roomId,
+        userId: user.id,
+        joinedAt: now,
+      }),
+    ]);
+  } catch (error) {
+    rethrowDatabaseRoomLimit(error);
+  }
 
   const [room] = createdRooms;
 
