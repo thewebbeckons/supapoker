@@ -5,7 +5,12 @@
 
 <template>
 	<UFooter :class="{ 'landing-app-footer': landing }">
-		<template #left> SupaPoker </template>
+		<template #left>
+			<div class="footer-meta">
+				<span>SupaPoker</span>
+				<NuxtLink to="/privacy" class="footer-link">Privacy</NuxtLink>
+			</div>
+		</template>
 		<template #right>
 			<div
 				class="footer-actions"
@@ -57,6 +62,25 @@
 </template>
 
 <style scoped>
+	.footer-meta {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	.footer-link {
+		color: var(--ui-text-muted);
+		font-size: 0.875rem;
+	}
+
+	.footer-link:hover {
+		color: var(--ui-text-highlighted);
+	}
+
+	:global(.landing-app-footer .footer-link) {
+		color: #a1a1aa;
+	}
+
 	.footer-actions {
 		display: flex;
 		align-items: center;

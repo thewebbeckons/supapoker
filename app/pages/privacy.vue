@@ -1,57 +1,100 @@
 <script setup lang="ts">
-useHead({
-    title: 'Privacy Policy | Supapoker',
-    meta: [
-        { name: 'description', content: 'Our commitment to your privacy. No data selling, privacy-first analytics.' }
-    ]
+useSeoMeta({
+    title: 'Privacy Policy | SupaPoker',
+    description: 'What SupaPoker collects, why, and who processes it. We never sell your data.',
 })
 
-const lastUpdated = 'February 8, 2026'
+const lastUpdated = 'November 21, 2026'
+
+const processors = [
+    { name: 'Cloudflare', purpose: 'Hosting, databases, avatar storage, and the Turnstile bot check on sign-up and sign-in.' },
+    { name: 'PostHog', purpose: 'Product analytics, error tracking, and server request logs.' },
+    { name: 'Resend', purpose: 'Delivering account emails such as confirmations and password resets.' },
+    { name: 'GitHub', purpose: 'Signing in, if you choose “Continue with GitHub”.' },
+]
 </script>
+
 <template>
     <UContainer class="py-12 max-w-3xl">
         <div class="space-y-8">
             <div>
                 <h1 class="text-3xl font-bold mb-4">Privacy Policy</h1>
-                <p class="text-gray-500 dark:text-gray-400">
+                <p class="text-muted">
                     Last updated: {{ lastUpdated }}
                 </p>
             </div>
 
-            <div class="prose dark:prose-invert max-w-none">
+            <div class="space-y-10 text-toned leading-relaxed">
                 <section class="space-y-4">
-                    <h2 class="text-xl font-semibold">Your Data is Yours</h2>
+                    <h2 class="text-xl font-semibold text-highlighted">The short version</h2>
                     <p>
-                        At Supapoker, we believe in privacy by default. We generally do not collect personal information
-                        unless it is necessary for the operation of our service.
+                        SupaPoker collects what it needs to run planning poker rooms and to understand how the
+                        product is used. We do not sell your personal information, and we do not use it for advertising.
                     </p>
-                    <UCard class="bg-gray-50 dark:bg-gray-900 border-none ring-1 ring-gray-200 dark:ring-gray-800">
-                        <div class="flex items-center gap-3">
-                            <UIcon name="i-lucide-shield-check" class="w-6 h-6 text-green-500" />
-                            <p class="font-medium">We do not sell your personal information to anyone.</p>
-                        </div>
-                    </UCard>
                 </section>
 
-                <section class="space-y-4 mt-8">
-                    <h2 class="text-xl font-semibold">Analytics</h2>
-                    <p>
-                        We use <a href="https://withcabin.com" target="_blank" rel="noopener noreferrer"
-                            class="text-primary hover:underline">Cabin</a> for our web analytics. Cabin is a
-                        privacy-first analytics platform that is designed to respect your digital rights.
-                    </p>
-                    <ul class="list-disc pl-5 space-y-2 text-gray-600 dark:text-gray-300">
-                        <li>No cookies are used for analytics purposes.</li>
-                        <li>No personal data is collected or stored.</li>
-                        <li>No cross-site tracking.</li>
-                        <li>Everything is 100% GDPR, CCPA, and PECR compliant.</li>
+                <section class="space-y-4">
+                    <h2 class="text-xl font-semibold text-highlighted">What we store</h2>
+                    <ul class="list-disc pl-5 space-y-2">
+                        <li>
+                            <strong class="text-highlighted">Accounts:</strong> your email address, display name,
+                            optional avatar, and a hashed password. If you sign in with GitHub, we receive your
+                            GitHub name, email, and profile image.
+                        </li>
+                        <li>
+                            <strong class="text-highlighted">Rooms:</strong> room names and descriptions, stories,
+                            who joined each room, and the votes cast in each round.
+                        </li>
+                        <li>
+                            <strong class="text-highlighted">Guests:</strong> a guest session with the display name
+                            you choose. Guest accounts and the rooms they own are deleted after 30 days of inactivity.
+                        </li>
                     </ul>
                 </section>
 
-                <section class="space-y-4 mt-8">
-                    <h2 class="text-xl font-semibold">Contact Us</h2>
+                <section class="space-y-4">
+                    <h2 class="text-xl font-semibold text-highlighted">Analytics and logs</h2>
                     <p>
-                        If you have any questions about this Privacy Policy, please contact us.
+                        We use <a href="https://posthog.com" target="_blank" rel="noopener noreferrer"
+                            class="text-primary hover:underline">PostHog</a> to understand how SupaPoker is used and to
+                        catch errors.
+                    </p>
+                    <ul class="list-disc pl-5 space-y-2">
+                        <li>
+                            PostHog records page views, product events (for example “room created” or “votes
+                            revealed”), and errors. It uses a cookie and local storage to recognize your browser
+                            between visits.
+                        </li>
+                        <li>
+                            When you are signed in with a registered account, these events are linked to your
+                            account ID.
+                        </li>
+                        <li>
+                            Server request logs include your browser’s user agent and an approximate location
+                            derived from your IP address.
+                        </li>
+                        <li>
+                            Credentials in URLs, such as password reset tokens, are masked before they are sent.
+                        </li>
+                    </ul>
+                </section>
+
+                <section class="space-y-4">
+                    <h2 class="text-xl font-semibold text-highlighted">Who processes your data</h2>
+                    <dl class="divide-y divide-default border border-default">
+                        <div v-for="processor in processors" :key="processor.name" class="grid gap-1 p-4 sm:grid-cols-[8rem_1fr]">
+                            <dt class="font-medium text-highlighted">{{ processor.name }}</dt>
+                            <dd>{{ processor.purpose }}</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="space-y-4">
+                    <h2 class="text-xl font-semibold text-highlighted">Questions or deletion requests</h2>
+                    <p>
+                        To ask a question or have your account and data deleted, open an issue on
+                        <a href="https://github.com/thewebbeckons/supapoker/issues" target="_blank" rel="noopener noreferrer"
+                            class="text-primary hover:underline">GitHub</a>.
                     </p>
                 </section>
             </div>

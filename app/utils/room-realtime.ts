@@ -2,6 +2,7 @@ import type {
   ConnectedRoomUser,
   Player,
   Room,
+  RoomMetadataState,
   RoomRealtimeState,
   RoomRealtimeServerMessage,
   RoomSocketBootstrap,
@@ -37,7 +38,8 @@ function isRoom(value: unknown): value is Room {
     && CARD_DECK_IDS.has(value.cardDeckId)
     && Array.isArray(value.cardValues)
     && value.cardValues.length >= 2
-    && value.cardValues.every(card => typeof card === "string");
+    && value.cardValues.every(card => typeof card === "string")
+    && (value.activeStoryTitle === undefined || value.activeStoryTitle === null || typeof value.activeStoryTitle === "string");
 }
 
 function isStory(value: unknown): value is Story {
@@ -73,22 +75,26 @@ export function isConnectedRoomUser(value: unknown): value is ConnectedRoomUser 
     && value.avatar.length > 0;
 }
 
+export function isRoomMetadataState(value: unknown): value is RoomMetadataState {
+  if (!isRecord(value)) return false;
+  return (value.room === null || isRoom(value.room))
+    && Array.isArray(value.players)
+    && value.players.every(isPlayer);
+}
+
 export function isRoomSocketBootstrap(value: unknown): value is RoomSocketBootstrap {
   return isRecord(value)
     && typeof value.syncSequence === "number"
     && Number.isSafeInteger(value.syncSequence)
     && value.syncSequence > 0
     && isConnectedRoomUser(value.user)
-    && isRoomRealtimeState(value.state);
+    && isRoomMetadataState(value.metadata);
 }
 
 export function isRoomRealtimeState(value: unknown): value is RoomRealtimeState {
-  if (!isRecord(value)) return false;
-  return (value.room === null || isRoom(value.room))
-    && Array.isArray(value.stories)
-    && value.stories.every(isStory)
-    && Array.isArray(value.players)
-    && value.players.every(isPlayer);
+  if (!isRoomMetadataState(value) || !("stories" in value)) return false;
+  return Array.isArray(value.stories)
+    && value.stories.every(isStory);
 }
 
 export function encodeRoomConnectionUser(user: ConnectedRoomUser): string {

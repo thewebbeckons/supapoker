@@ -21,6 +21,7 @@ const room = {
   adminUserId: "admin-1",
   cardDeckId: "modified-fibonacci" as const,
   cardValues: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100", "?", "☕"],
+  activeStoryTitle: "Estimate realtime",
   createdAt: "2026-07-11T12:00:00.000Z",
   updatedAt: "2026-07-11T12:00:00.000Z",
   created_at: "2026-07-11T12:00:00.000Z",
@@ -118,17 +119,17 @@ test("custom decks are parsed and reject ambiguous values", () => {
   assert.match(cardValuesValidationError(["S", "__voted__"]) ?? "", /reserved/i);
 });
 
-test("the socket bootstrap validates the complete room state", () => {
+test("the socket bootstrap validates the room metadata", () => {
   assert.equal(isRoomSocketBootstrap({
     syncSequence: 3,
     user: { id: "admin-1", name: "Admin", avatar: "/admin.png" },
-    state: { room, stories: [story], players },
+    metadata: { room, players },
   }), true);
 
   assert.equal(isRoomSocketBootstrap({
     syncSequence: 0,
     user: { id: "admin-1", name: "", avatar: "/admin.png" },
-    state: { room, stories: [story], players },
+    metadata: { room, players },
   }), false);
 });
 

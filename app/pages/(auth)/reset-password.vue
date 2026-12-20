@@ -21,11 +21,16 @@ const state = reactive<Schema>({
 
 const { passwordStrength, strengthScore, strengthColor } = usePasswordStrength(toRef(state, "password"));
 
+// better-auth redirects here with `?token=…`, or with `?error=INVALID_TOKEN`
+// when the link is expired or already used.
+const token = computed(() => typeof route.query.token === "string" ? route.query.token : "");
+const isLinkInvalid = computed(() => !token.value || Boolean(route.query.error));
+
 async function onSubmit(payload: FormSubmitEvent<Schema>) {
-  const token = typeof route.query.token === "string" ? route.query.token : undefined;
+  if (isLinkInvalid.value) return;
   const result = await authClient.resetPassword({
     newPassword: payload.data.password,
-    token,
+    token: token.value,
   });
 
   if (result.error) {
@@ -37,10 +42,11 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
   } else {
     toast.add({
       title: "Success",
-      description: "Your password has been updated.",
+      description: "Your password has been updated. Sign in with your new password.",
       color: "success",
     });
-    navigateTo("/rooms");
+    // Resetting a password does not create a session.
+    await navigateTo("/login");
   }
 }
 </script>
@@ -49,10 +55,17 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
   <div class="flex flex-col gap-4 w-full">
     <div class="flex flex-col gap-2 mb-4 text-center">
       <h1 class="text-2xl font-bold">Reset Password</h1>
-      <p class="text-neutral-400">Enter your new password.</p>
+      <p class="text-neutral-400">
+        {{ isLinkInvalid ? "This reset link is invalid or has expired." : "Enter your new password." }}
+      </p>
     </div>
 
-    <UForm v-slot="{ loading }" :schema="schema" :state="state" class="flex flex-col gap-4" @submit="onSubmit">
+    <div v-if="isLinkInvalid" class="flex flex-col gap-3">
+      <UButton to="/forgot-password" block color="primary" label="Send a new reset link" />
+      <UButton to="/login" block color="neutral" variant="ghost" label="Back to sign in" />
+    </div>
+
+    <UForm v-else v-slot="{ loading }" :schema="schema" :state="state" class="flex flex-col gap-4" @submit="onSubmit">
       <UFormField label="New Password" name="password" required>
         <UInput v-model="state.password" size="lg" type="password" placeholder="Enter your new password" icon="i-lucide-lock" class="w-full" />
 

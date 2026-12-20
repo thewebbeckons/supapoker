@@ -134,7 +134,7 @@ watch(user, async () => {
       @submit="onSubmit"
     >
       <template #password-hint>
-        <ULink to="/forgot-password" class="text-primary font-medium" tabindex="-1">Forgot password?</ULink>
+        <ULink to="/forgot-password" class="text-primary font-medium">Forgot password?</ULink>
       </template>
 
       <template #validation>

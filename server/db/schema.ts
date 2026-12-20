@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const user = sqliteTable(
   "user",
@@ -104,6 +104,7 @@ export const rooms = sqliteTable("rooms", {
     enum: ["modified-fibonacci", "fibonacci", "t-shirt", "effort", "powers-of-two", "linear", "custom"],
   }).notNull().default("modified-fibonacci"),
   cardValues: text("card_values").notNull().default('["0","0.5","1","2","3","5","8","13","20","40","100","?","☕"]'),
+  activeStoryTitle: text("active_story_title"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
 });
@@ -129,37 +130,5 @@ export const guestRoomOwnerships = sqliteTable(
   },
   table => ({
     roomIdIdx: uniqueIndex("guest_room_ownerships_room_id_idx").on(table.roomId),
-  }),
-);
-
-export const stories = sqliteTable(
-  "stories",
-  {
-    id: text("id").primaryKey(),
-    roomId: text("room_id").notNull().references(() => rooms.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    status: text("status", { enum: ["pending", "active", "voting", "voted", "completed"] }).notNull().default("pending"),
-    sortOrder: integer("sort_order").notNull().default(0),
-    finalEstimate: real("final_estimate"),
-    voteAverage: real("vote_average"),
-    voteCount: integer("vote_count").notNull().default(0),
-    createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-  },
-  table => ({
-    roomIdIdx: index("stories_room_id_idx").on(table.roomId),
-  }),
-);
-
-export const storyVoteSnapshots = sqliteTable(
-  "story_vote_snapshots",
-  {
-    storyId: text("story_id").notNull().references(() => stories.id, { onDelete: "cascade" }),
-    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-    voteValue: text("vote_value").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-  },
-  table => ({
-    pk: primaryKey({ columns: [table.storyId, table.userId] }),
   }),
 );

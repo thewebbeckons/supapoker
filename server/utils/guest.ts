@@ -48,10 +48,9 @@ export async function linkAnonymousAppData(
 ) {
   if (anonymousUserId === permanentUserId) return;
 
-  const [profile, participants, voteSnapshots, ownedRoom] = await Promise.all([
+  const [profile, participants, ownedRoom] = await Promise.all([
     db.query.profiles.findFirst({ where: eq(schema.profiles.userId, anonymousUserId) }),
     db.select().from(schema.roomParticipants).where(eq(schema.roomParticipants.userId, anonymousUserId)),
-    db.select().from(schema.storyVoteSnapshots).where(eq(schema.storyVoteSnapshots.userId, anonymousUserId)),
     db.query.guestRoomOwnerships.findFirst({
       where: eq(schema.guestRoomOwnerships.userId, anonymousUserId),
     }),
@@ -85,17 +84,6 @@ export async function linkAnonymousAppData(
     );
   }
 
-  for (const snapshot of voteSnapshots) {
-    statements.push(
-      db.insert(schema.storyVoteSnapshots).values({
-        storyId: snapshot.storyId,
-        userId: permanentUserId,
-        voteValue: snapshot.voteValue,
-        createdAt: snapshot.createdAt,
-      }).onConflictDoNothing(),
-    );
-  }
-
   if (ownedRoom) {
     statements.push(
       db.update(schema.rooms)
@@ -108,19 +96,28 @@ export async function linkAnonymousAppData(
   }
 
   statements.push(
-    db.delete(schema.storyVoteSnapshots).where(eq(schema.storyVoteSnapshots.userId, anonymousUserId)),
     db.delete(schema.roomParticipants).where(eq(schema.roomParticipants.userId, anonymousUserId)),
     db.delete(schema.profiles).where(eq(schema.profiles.userId, anonymousUserId)),
     db.delete(schema.guestRoomOwnerships).where(eq(schema.guestRoomOwnerships.userId, anonymousUserId)),
   );
 
   await db.batch(statements as [any, ...any[]]);
-  await Promise.all(
-    [...affectedRoomIds].map(roomId =>
-      getRoomSessionStub(event, roomId).transferUserIdentity(anonymousUserId, permanentUserId),
-    ),
-  );
-  await Promise.all([...affectedRoomIds].map(roomId => syncRoomSession(event, roomId)));
+
+  // D1 is committed at this point. A room that fails to update its realtime
+  // state (deleted meanwhile, transient DO error) must not abort the link, or
+  // better-auth would keep the anonymous user around.
+  const log = useLogger(event);
+  await Promise.all([...affectedRoomIds].map(async (roomId) => {
+    try {
+      await getRoomSessionStub(event, roomId).transferUserIdentity(anonymousUserId, permanentUserId);
+      await syncRoomSession(event, roomId);
+    } catch (error) {
+      log.error(error instanceof Error ? error : String(error), {
+        operation: "guest.link.realtime-transfer",
+        roomId,
+      });
+    }
+  }));
 }
 
 export async function cleanupStaleGuests(event: H3Event) {
@@ -164,13 +161,22 @@ export async function cleanupStaleGuests(event: H3Event) {
     ]);
 
     const ownedStub = ownedRoom ? getRoomSessionStub(event, ownedRoom.roomId) : null;
-    if (ownedStub) await ownedStub.beginDelete();
+    const survivingRoomIds = new Set(
+      participantRows
+        .map(row => row.roomId)
+        .filter(roomId => roomId !== ownedRoom?.roomId),
+    );
 
     try {
+      if (ownedStub) await ownedStub.beginDelete();
+      // Drop the guest's open ballots first so no later reveal tries to
+      // snapshot a vote for a user that no longer exists.
+      await Promise.all([...survivingRoomIds].map(roomId =>
+        getRoomSessionStub(event, roomId).removeUserVotes(candidate.id)));
       await db.delete(schema.user).where(eq(schema.user.id, candidate.id));
     } catch (error) {
       failedUsers += 1;
-      if (ownedStub) await ownedStub.cancelDelete();
+      if (ownedStub) await ownedStub.cancelDelete().catch(() => {});
       log.error(
         error instanceof Error ? error : String(error),
         {
@@ -198,12 +204,17 @@ export async function cleanupStaleGuests(event: H3Event) {
       }
     }
 
-    const survivingRoomIds = new Set(
-      participantRows
-        .map(row => row.roomId)
-        .filter(roomId => roomId !== ownedRoom?.roomId),
+    const syncResults = await Promise.allSettled(
+      [...survivingRoomIds].map(roomId => syncRoomSession(event, roomId)),
     );
-    await Promise.all([...survivingRoomIds].map(roomId => syncRoomSession(event, roomId)));
+    for (const result of syncResults) {
+      if (result.status === "rejected") {
+        log.error(
+          result.reason instanceof Error ? result.reason : String(result.reason),
+          { operation: "guest.cleanup.realtime-sync", userId: candidate.id },
+        );
+      }
+    }
   }
 
   return {

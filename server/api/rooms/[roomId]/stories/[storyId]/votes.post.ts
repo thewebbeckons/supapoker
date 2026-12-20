@@ -1,5 +1,3 @@
-import { and, eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
 import { z } from "zod";
 import { isCardDeckVote, MAX_CARD_VALUE_LENGTH } from "~/utils/card-decks";
 
@@ -19,15 +17,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "That card is not part of this room's deck." });
   }
 
-  const story = await db.query.stories.findFirst({
-    where: and(eq(schema.stories.id, storyId), eq(schema.stories.roomId, roomId)),
-  });
-  if (!story) {
-    throw createError({ statusCode: 404, message: "Story not found." });
-  }
-  if (story.status !== "voting") {
-    throw createError({ statusCode: 400, message: "Story is not accepting votes." });
-  }
-
-  return getRoomSessionStub(event, roomId).submitVote(storyId, user.id, body.value);
+  return getRoomSessionStub(event, roomId)
+    .submitVote(storyId, user.id, body.value)
+    .catch((error: unknown) => {
+      throw toRoomSessionHttpError(error);
+    });
 });

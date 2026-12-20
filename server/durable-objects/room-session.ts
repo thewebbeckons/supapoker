@@ -3,14 +3,17 @@
 import { DurableObject } from "cloudflare:workers";
 import type {
   ConnectedRoomUser,
+  RoomMetadataState,
   RoomRealtimeServerMessage,
-  RoomRealtimeState,
+  RoomRealtimeSnapshot,
+  Story,
+  StoryStatus,
   VotesMap,
 } from "~/types/room";
 import {
   decodeRoomConnectionUser,
   isConnectedRoomUser,
-  isRoomRealtimeState,
+  isRoomMetadataState,
   ROOM_DELETED_CLOSE_CODE,
   ROOM_SESSION_USER_HEADER,
   votesForViewer,
@@ -19,6 +22,20 @@ import { DEFAULT_CARD_VALUES, isCardDeckVote } from "~/utils/card-decks";
 
 interface Env {}
 
+interface StoryRow {
+  [key: string]: string | number | null;
+  id: string;
+  room_id: string;
+  title: string;
+  status: string;
+  sort_order: number;
+  final_estimate: number | null;
+  vote_average: number | null;
+  vote_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
 interface VoteRow {
   [key: string]: string;
   story_id: string;
@@ -26,29 +43,85 @@ interface VoteRow {
   vote_value: string;
 }
 
-const STATE_KEY = "state";
+const METADATA_KEY = "room_metadata";
+const METADATA_FINGERPRINT_KEY = "room_metadata_fingerprint";
 const REVISION_KEY = "revision";
 const SYNC_SEQUENCE_KEY = "sync_sequence";
 const COMMITTED_SYNC_KEY = "committed_sync";
 const DELETED_KEY = "deleted";
 
-function emptyState(): RoomRealtimeState {
+const ACTIVE_STORY_STATUSES = new Set<StoryStatus>(["active", "voting", "voted"]);
+
+function emptyMetadata(): RoomMetadataState {
   return {
     room: null,
-    stories: [],
     players: [],
   };
 }
 
-function parseState(value: string | null | undefined): RoomRealtimeState {
-  if (!value) return emptyState();
+function parseMetadata(value: string | null | undefined): RoomMetadataState {
+  if (!value) return emptyMetadata();
 
   try {
-    const state: unknown = JSON.parse(value);
-    return isRoomRealtimeState(state) ? state : emptyState();
+    const metadata: unknown = JSON.parse(value);
+    return isRoomMetadataState(metadata) ? metadata : emptyMetadata();
   } catch {
-    return emptyState();
+    return emptyMetadata();
   }
+}
+
+/**
+ * Fingerprints only the D1-authoritative fields of room metadata so background
+ * updates to `rooms.updatedAt` or `rooms.activeStoryTitle` never trigger
+ * spurious revision bumps or snapshot broadcasts on WebSocket connect.
+ */
+function metadataFingerprint(metadata: RoomMetadataState): string {
+  const room = metadata.room
+    ? {
+        id: metadata.room.id,
+        name: metadata.room.name,
+        description: metadata.room.description,
+        adminUserId: metadata.room.adminUserId,
+        cardDeckId: metadata.room.cardDeckId,
+        cardValues: metadata.room.cardValues,
+      }
+    : null;
+  const players = metadata.players.map(player => ({
+    id: player.id,
+    name: player.name,
+    avatar: player.avatar,
+    isModerator: player.isModerator,
+    isAnonymous: player.isAnonymous,
+  }));
+
+  return JSON.stringify({ room, players });
+}
+
+function isStoryStatus(value: string): value is StoryStatus {
+  return value === "pending"
+    || value === "active"
+    || value === "voting"
+    || value === "voted"
+    || value === "completed";
+}
+
+function mapStoryRow(row: StoryRow): Story {
+  const status: StoryStatus = isStoryStatus(row.status) ? row.status : "pending";
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    room_id: row.room_id,
+    title: row.title,
+    status,
+    sortOrder: Number(row.sort_order),
+    finalEstimate: row.final_estimate === null ? null : Number(row.final_estimate),
+    voteAverage: row.vote_average === null ? null : Number(row.vote_average),
+    voteCount: Number(row.vote_count),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
 }
 
 function numericVote(value: string) {
@@ -81,25 +154,35 @@ export class RoomSession extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.ctx.storage.sql.exec(`
+        PRAGMA foreign_keys = ON;
         CREATE TABLE IF NOT EXISTS meta (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
         );
-        CREATE TABLE IF NOT EXISTS votes (
+        CREATE TABLE IF NOT EXISTS stories (
+          id TEXT PRIMARY KEY,
+          room_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          final_estimate REAL,
+          vote_average REAL,
+          vote_count INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS story_votes (
           story_id TEXT NOT NULL,
           user_id TEXT NOT NULL,
           vote_value TEXT NOT NULL,
-          PRIMARY KEY (story_id, user_id)
+          created_at TEXT NOT NULL,
+          PRIMARY KEY (story_id, user_id),
+          FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE
         );
-        CREATE TABLE IF NOT EXISTS revealed_votes (
-          story_id TEXT NOT NULL,
-          user_id TEXT NOT NULL,
-          vote_value TEXT NOT NULL,
-          PRIMARY KEY (story_id, user_id)
-        );
-        CREATE TABLE IF NOT EXISTS closed_voting_stories (
-          story_id TEXT PRIMARY KEY
-        );
+        DROP TABLE IF EXISTS votes;
+        DROP TABLE IF EXISTS revealed_votes;
+        DROP TABLE IF EXISTS closed_voting_stories;
+        DELETE FROM meta WHERE key = 'state';
       `);
 
       if (!this.ctx.getWebSocketAutoResponse()) {
@@ -125,18 +208,18 @@ export class RoomSession extends DurableObject<Env> {
     return this.acceptConnection(user);
   }
 
-  async syncState(state: RoomRealtimeState, broadcast = true): Promise<number> {
-    const sequence = this.reserveStateSync();
-    return this.commitStateSync(sequence, state, broadcast);
+  async syncMetadata(metadata: RoomMetadataState, broadcast = true): Promise<number> {
+    const sequence = this.reserveMetadataSync();
+    return this.commitMetadataSync(sequence, metadata, broadcast);
   }
 
-  async beginStateSync(): Promise<number> {
-    return this.reserveStateSync();
+  async beginMetadataSync(): Promise<number> {
+    return this.reserveMetadataSync();
   }
 
-  async commitStateSync(
+  async commitMetadataSync(
     sequence: number,
-    state: RoomRealtimeState,
+    metadata: RoomMetadataState,
     broadcast = true,
   ): Promise<number> {
     this.assertActive();
@@ -145,133 +228,367 @@ export class RoomSession extends DurableObject<Env> {
       throw new Error("Invalid room state sync sequence.");
     }
 
-    if (!isRoomRealtimeState(state)) {
-      throw new Error("Invalid room realtime state.");
+    if (!isRoomMetadataState(metadata)) {
+      throw new Error("Invalid room metadata state.");
     }
 
     const committedSequence = this.readMetaNumber(COMMITTED_SYNC_KEY);
     if (sequence <= committedSequence) return this.readRevision();
 
-    const revision = this.readRevision() + 1;
-    this.ctx.storage.sql.exec(
-      "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
-      STATE_KEY,
-      JSON.stringify(state),
-    );
-    this.ctx.storage.sql.exec(
-      "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
-      REVISION_KEY,
-      String(revision),
-    );
+    const nextFingerprint = metadataFingerprint(metadata);
+    const previousFingerprint = this.readMetaValue(METADATA_FINGERPRINT_KEY);
+
     this.ctx.storage.sql.exec(
       "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
       COMMITTED_SYNC_KEY,
       String(sequence),
     );
 
+    if (nextFingerprint === previousFingerprint) {
+      return this.readRevision();
+    }
+
+    const revision = this.bumpRevision();
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+      METADATA_KEY,
+      JSON.stringify(metadata),
+    );
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+      METADATA_FINGERPRINT_KEY,
+      nextFingerprint,
+    );
+
     if (broadcast) this.broadcastSnapshot();
     return revision;
   }
 
-  async resetVotes(storyId: string): Promise<void> {
+  async getSnapshot(viewerId: string): Promise<RoomRealtimeSnapshot> {
     this.assertActive();
-    this.ctx.storage.sql.exec("DELETE FROM votes WHERE story_id = ?", storyId);
-    this.ctx.storage.sql.exec("DELETE FROM revealed_votes WHERE story_id = ?", storyId);
-    this.ctx.storage.sql.exec("DELETE FROM closed_voting_stories WHERE story_id = ?", storyId);
+    return this.buildSnapshot(viewerId);
   }
 
-  async closeVoting(storyId: string): Promise<void> {
+  async listStories(): Promise<Story[]> {
     this.assertActive();
-    this.markVotingClosed(storyId);
+    return this.readStories();
   }
 
-  async discardVotes(storyId: string): Promise<void> {
+  async createStories(
+    roomId: string,
+    titles: string[],
+  ): Promise<{ stories: Story[]; activeStoryTitle: string | null }> {
     this.assertActive();
-    this.markVotingClosed(storyId);
-    this.ctx.storage.sql.exec("DELETE FROM votes WHERE story_id = ?", storyId);
-    this.ctx.storage.sql.exec("DELETE FROM revealed_votes WHERE story_id = ?", storyId);
-  }
 
-  async getVoteResult(storyId: string) {
-    this.assertActive();
-    const revealedVotes = this.readRevealedVotes(storyId);
-    const votes = Object.keys(revealedVotes).length > 0 ? revealedVotes : this.readVotes(storyId);
+    const maxRow = this.ctx.storage.sql
+      .exec<{ value: number | null }>("SELECT MAX(sort_order) AS value FROM stories")
+      .toArray()[0];
+    const nextSortOrder = (maxRow?.value ?? -1) + 1;
+    const nowIso = new Date().toISOString();
+
+    const created: Story[] = titles.map((title, index) => {
+      const id = crypto.randomUUID();
+      const trimmedTitle = title.trim();
+      const sortOrder = nextSortOrder + index;
+
+      this.ctx.storage.sql.exec(
+        `INSERT INTO stories (
+          id, room_id, title, status, sort_order,
+          final_estimate, vote_average, vote_count, created_at, updated_at
+        ) VALUES (?, ?, ?, 'pending', ?, NULL, NULL, 0, ?, ?)`,
+        id,
+        roomId,
+        trimmedTitle,
+        sortOrder,
+        nowIso,
+        nowIso,
+      );
+
+      return {
+        id,
+        roomId,
+        room_id: roomId,
+        title: trimmedTitle,
+        status: "pending",
+        sortOrder,
+        finalEstimate: null,
+        voteAverage: null,
+        voteCount: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+    });
+
+    this.bumpRevision();
+    this.broadcastSnapshot();
 
     return {
-      votes,
-      ...summarizeVotes(votes),
+      stories: created,
+      activeStoryTitle: this.readActiveStoryTitle(),
     };
   }
 
-  async revealVotes(storyId: string) {
+  async updateStory(
+    storyId: string,
+    title: string,
+  ): Promise<{ story: Story; activeStoryTitle: string | null }> {
     this.assertActive();
-    if (this.isVotingClosed(storyId)) {
-      throw new Error("Voting is already closed for this story.");
+
+    const existing = this.readStoryById(storyId);
+    if (!existing) throw new Error("Story not found.");
+    if (existing.status === "completed") {
+      throw new Error("Completed stories can't be edited.");
     }
 
-    const story = this.readState().stories.find(candidate => candidate.id === storyId);
-    if (story?.status !== "voting") {
-      throw new Error("Story is not accepting votes.");
-    }
+    const trimmedTitle = title.trim();
+    const nowIso = new Date().toISOString();
 
-    this.markVotingClosed(storyId);
-    const votes = this.readVotes(storyId);
-    this.ctx.storage.sql.exec("DELETE FROM revealed_votes WHERE story_id = ?", storyId);
-    for (const [userId, voteValue] of Object.entries(votes)) {
-      this.ctx.storage.sql.exec(
-        "INSERT OR REPLACE INTO revealed_votes (story_id, user_id, vote_value) VALUES (?, ?, ?)",
-        storyId,
-        userId,
-        voteValue,
-      );
+    this.ctx.storage.sql.exec(
+      "UPDATE stories SET title = ?, updated_at = ? WHERE id = ?",
+      trimmedTitle,
+      nowIso,
+      storyId,
+    );
+
+    const updated: Story = {
+      ...existing,
+      title: trimmedTitle,
+      updatedAt: nowIso,
+      updated_at: nowIso,
+    };
+
+    this.bumpRevision();
+    this.broadcastSnapshot();
+
+    return {
+      story: updated,
+      activeStoryTitle: this.readActiveStoryTitle(),
+    };
+  }
+
+  async deleteStory(
+    storyId: string,
+  ): Promise<{ ok: true; activeStoryTitle: string | null }> {
+    this.assertActive();
+
+    const existing = this.readStoryById(storyId);
+    if (existing) {
+      this.ctx.storage.sql.exec("DELETE FROM story_votes WHERE story_id = ?", storyId);
+      this.ctx.storage.sql.exec("DELETE FROM stories WHERE id = ?", storyId);
+      this.bumpRevision();
+      this.broadcastSnapshot();
     }
 
     return {
+      ok: true,
+      activeStoryTitle: this.readActiveStoryTitle(),
+    };
+  }
+
+  async setActive(
+    storyId: string,
+  ): Promise<{ ok: true; activeStoryTitle: string | null }> {
+    this.assertActive();
+
+    const story = this.readStoryById(storyId);
+    if (!story) throw new Error("Story not found.");
+    if (story.status === "completed") {
+      throw new Error("Completed stories cannot be made active.");
+    }
+
+    const nowIso = new Date().toISOString();
+    const currentActiveRows = this.ctx.storage.sql
+      .exec<{ id: string }>(
+        "SELECT id FROM stories WHERE status IN ('active', 'voting', 'voted')",
+      )
+      .toArray();
+
+    for (const row of currentActiveRows) {
+      this.ctx.storage.sql.exec("DELETE FROM story_votes WHERE story_id = ?", row.id);
+    }
+    this.ctx.storage.sql.exec("DELETE FROM story_votes WHERE story_id = ?", storyId);
+
+    this.ctx.storage.sql.exec(
+      `UPDATE stories
+       SET status = 'pending', vote_average = NULL, vote_count = 0, updated_at = ?
+       WHERE status IN ('active', 'voting', 'voted')`,
+      nowIso,
+    );
+    this.ctx.storage.sql.exec(
+      `UPDATE stories
+       SET status = 'active', vote_average = NULL, vote_count = 0, updated_at = ?
+       WHERE id = ?`,
+      nowIso,
+      storyId,
+    );
+
+    this.bumpRevision();
+    this.broadcastSnapshot();
+
+    return {
+      ok: true,
+      activeStoryTitle: story.title,
+    };
+  }
+
+  async startVote(
+    storyId: string,
+  ): Promise<{ ok: true; activeStoryTitle: string | null }> {
+    this.assertActive();
+
+    const story = this.readStoryById(storyId);
+    if (!story) throw new Error("Story not found.");
+    if (story.status !== "active" && story.status !== "voted") {
+      throw new Error("Only active or voted stories can start voting.");
+    }
+
+    const nowIso = new Date().toISOString();
+    this.ctx.storage.sql.exec("DELETE FROM story_votes WHERE story_id = ?", storyId);
+    this.ctx.storage.sql.exec(
+      `UPDATE stories
+       SET status = 'voting', vote_average = NULL, vote_count = 0, updated_at = ?
+       WHERE id = ?`,
+      nowIso,
+      storyId,
+    );
+
+    this.bumpRevision();
+    this.broadcastSnapshot();
+
+    return {
+      ok: true,
+      activeStoryTitle: story.title,
+    };
+  }
+
+  async stopVote(storyId: string): Promise<{
+    votes: VotesMap;
+    average: number | null;
+    voteCount: number;
+    activeStoryTitle: string | null;
+  }> {
+    this.assertActive();
+
+    const story = this.readStoryById(storyId);
+    if (!story) throw new Error("Story not found.");
+    if (story.status !== "voting") {
+      throw new Error("Only voting stories can stop voting.");
+    }
+
+    const votes = this.readVotes(storyId);
+    const summary = summarizeVotes(votes);
+    const nowIso = new Date().toISOString();
+
+    this.ctx.storage.sql.exec(
+      `UPDATE stories
+       SET status = 'voted', vote_average = ?, vote_count = ?, updated_at = ?
+       WHERE id = ?`,
+      summary.average,
+      summary.voteCount,
+      nowIso,
+      storyId,
+    );
+
+    this.bumpRevision();
+    this.broadcastSnapshot();
+
+    return {
       votes,
-      ...summarizeVotes(votes),
+      average: summary.average,
+      voteCount: summary.voteCount,
+      activeStoryTitle: story.title,
+    };
+  }
+
+  async completeStory(storyId: string): Promise<{
+    votes: VotesMap;
+    average: number | null;
+    voteCount: number;
+    activeStoryTitle: string | null;
+  }> {
+    this.assertActive();
+
+    const story = this.readStoryById(storyId);
+    if (!story) throw new Error("Story not found.");
+    if (story.status !== "voted") {
+      throw new Error("Only voted stories can be completed.");
+    }
+
+    const votes = this.readVotes(storyId);
+    const nowIso = new Date().toISOString();
+
+    this.ctx.storage.sql.exec(
+      `UPDATE stories
+       SET status = 'completed', final_estimate = ?, updated_at = ?
+       WHERE id = ?`,
+      story.voteAverage,
+      nowIso,
+      storyId,
+    );
+
+    this.bumpRevision();
+    this.broadcastSnapshot();
+
+    return {
+      votes,
+      average: story.voteAverage,
+      voteCount: story.voteCount,
+      activeStoryTitle: null,
     };
   }
 
   async submitVote(storyId: string, userId: string, voteValue: string) {
     this.assertActive();
-    const cardValues = this.readState().room?.cardValues ?? DEFAULT_CARD_VALUES;
+
+    const cardValues = this.readMetadata().room?.cardValues ?? DEFAULT_CARD_VALUES;
     if (!isCardDeckVote(voteValue, cardValues)) {
       throw new Error("Invalid vote value.");
     }
 
-    if (this.isVotingClosed(storyId)) {
-      throw new Error("Voting is closed for this story.");
-    }
-
-    const story = this.readState().stories.find(candidate => candidate.id === storyId);
-    if (story?.status !== "voting") {
+    const story = this.readStoryById(storyId);
+    if (!story) throw new Error("Story not found.");
+    if (story.status !== "voting") {
       throw new Error("Story is not accepting votes.");
     }
 
     this.ctx.storage.sql.exec(
-      "INSERT OR REPLACE INTO votes (story_id, user_id, vote_value) VALUES (?, ?, ?)",
+      `INSERT OR REPLACE INTO story_votes (story_id, user_id, vote_value, created_at)
+       VALUES (?, ?, ?, ?)`,
       storyId,
       userId,
       voteValue,
+      new Date().toISOString(),
     );
 
     this.broadcastVotes(storyId);
     return { ok: true };
   }
 
+  async getStoryVotes(storyId: string): Promise<VotesMap> {
+    this.assertActive();
+
+    const story = this.readStoryById(storyId);
+    if (!story) throw new Error("Story not found.");
+    if (story.status !== "voted" && story.status !== "completed") {
+      throw new Error("Votes have not been revealed for this story.");
+    }
+
+    return this.readVotes(storyId);
+  }
+
   async transferUserIdentity(fromUserId: string, toUserId: string): Promise<void> {
     this.assertActive();
     if (fromUserId === toUserId) return;
 
-    for (const table of ["votes", "revealed_votes"] as const) {
-      this.ctx.storage.sql.exec(
-        `INSERT OR IGNORE INTO ${table} (story_id, user_id, vote_value)
-         SELECT story_id, ?, vote_value FROM ${table} WHERE user_id = ?`,
-        toUserId,
-        fromUserId,
-      );
-      this.ctx.storage.sql.exec(`DELETE FROM ${table} WHERE user_id = ?`, fromUserId);
-    }
+    this.ctx.storage.sql.exec(
+      `INSERT OR IGNORE INTO story_votes (story_id, user_id, vote_value, created_at)
+       SELECT story_id, ?, vote_value, created_at FROM story_votes WHERE user_id = ?`,
+      toUserId,
+      fromUserId,
+    );
+    this.ctx.storage.sql.exec("DELETE FROM story_votes WHERE user_id = ?", fromUserId);
 
     for (const socket of this.connectedSockets()) {
       const user = this.connectionUser(socket);
@@ -280,8 +597,29 @@ export class RoomSession extends DurableObject<Env> {
       }
     }
 
+    this.bumpRevision();
     this.broadcastSnapshot();
     this.broadcastPresence();
+  }
+
+  /** Drops a deleted user's in-flight voting ballots while preserving revealed/completed history. */
+  async removeUserVotes(userId: string): Promise<void> {
+    if (this.isDeleted()) return;
+
+    const votingStory = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM stories WHERE status = 'voting' LIMIT 1")
+      .toArray()[0];
+
+    this.ctx.storage.sql.exec(
+      `DELETE FROM story_votes
+       WHERE user_id = ?
+         AND story_id IN (SELECT id FROM stories WHERE status = 'voting')`,
+      userId,
+    );
+
+    if (votingStory) {
+      this.broadcastVotes(votingStory.id);
+    }
   }
 
   async beginDelete(): Promise<void> {
@@ -354,9 +692,8 @@ export class RoomSession extends DurableObject<Env> {
   override alarm(): void {
     this.notifyRoomDeleted();
     this.ctx.storage.sql.exec("DELETE FROM meta WHERE key <> ?", DELETED_KEY);
-    this.ctx.storage.sql.exec("DELETE FROM votes");
-    this.ctx.storage.sql.exec("DELETE FROM revealed_votes");
-    this.ctx.storage.sql.exec("DELETE FROM closed_voting_stories");
+    this.ctx.storage.sql.exec("DELETE FROM story_votes");
+    this.ctx.storage.sql.exec("DELETE FROM stories");
   }
 
   private acceptConnection(user: ConnectedRoomUser): Response {
@@ -375,22 +712,63 @@ export class RoomSession extends DurableObject<Env> {
     });
   }
 
-  private readState(): RoomRealtimeState {
+  private readMetadata(): RoomMetadataState {
+    return parseMetadata(this.readMetaValue(METADATA_KEY));
+  }
+
+  private readStories(): Story[] {
+    const rows = this.ctx.storage.sql
+      .exec<StoryRow>(
+        `SELECT id, room_id, title, status, sort_order, final_estimate,
+                vote_average, vote_count, created_at, updated_at
+         FROM stories
+         ORDER BY sort_order ASC, created_at ASC`,
+      )
+      .toArray();
+
+    return rows.map(mapStoryRow);
+  }
+
+  private readStoryById(storyId: string): Story | null {
     const row = this.ctx.storage.sql
-      .exec<{ value: string }>("SELECT value FROM meta WHERE key = ?", STATE_KEY)
+      .exec<StoryRow>(
+        `SELECT id, room_id, title, status, sort_order, final_estimate,
+                vote_average, vote_count, created_at, updated_at
+         FROM stories
+         WHERE id = ?`,
+        storyId,
+      )
       .toArray()[0];
-    return parseState(row?.value);
+
+    return row ? mapStoryRow(row) : null;
+  }
+
+  private readActiveStoryTitle(): string | null {
+    const row = this.ctx.storage.sql
+      .exec<{ title: string }>(
+        "SELECT title FROM stories WHERE status IN ('active', 'voting', 'voted') LIMIT 1",
+      )
+      .toArray()[0];
+
+    return row?.title ?? null;
   }
 
   private readRevision(): number {
     return this.readMetaNumber(REVISION_KEY);
   }
 
+  private bumpRevision(): number {
+    const revision = this.readRevision() + 1;
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+      REVISION_KEY,
+      String(revision),
+    );
+    return revision;
+  }
+
   private readMetaNumber(key: string): number {
-    const row = this.ctx.storage.sql
-      .exec<{ value: string }>("SELECT value FROM meta WHERE key = ?", key)
-      .toArray()[0];
-    const value = Number(row?.value ?? 0);
+    const value = Number(this.readMetaValue(key) ?? 0);
     return Number.isSafeInteger(value) && value >= 0 ? value : 0;
   }
 
@@ -400,7 +778,7 @@ export class RoomSession extends DurableObject<Env> {
       .toArray()[0]?.value ?? null;
   }
 
-  private reserveStateSync(): number {
+  private reserveMetadataSync(): number {
     this.assertActive();
     const sequence = this.readMetaNumber(SYNC_SEQUENCE_KEY) + 1;
     this.ctx.storage.sql.exec(
@@ -419,22 +797,6 @@ export class RoomSession extends DurableObject<Env> {
     if (this.isDeleted()) throw new Error("Room has been deleted.");
   }
 
-  private isVotingClosed(storyId: string): boolean {
-    return this.ctx.storage.sql
-      .exec<{ story_id: string }>(
-        "SELECT story_id FROM closed_voting_stories WHERE story_id = ?",
-        storyId,
-      )
-      .toArray().length > 0;
-  }
-
-  private markVotingClosed(storyId: string): void {
-    this.ctx.storage.sql.exec(
-      "INSERT OR IGNORE INTO closed_voting_stories (story_id) VALUES (?)",
-      storyId,
-    );
-  }
-
   private notifyRoomDeleted(): void {
     this.broadcast({ type: "room_deleted" });
     for (const socket of this.connectedSockets()) {
@@ -448,77 +810,85 @@ export class RoomSession extends DurableObject<Env> {
 
   private readVotes(storyId: string): VotesMap {
     const rows = this.ctx.storage.sql
-      .exec<VoteRow>("SELECT story_id, user_id, vote_value FROM votes WHERE story_id = ?", storyId)
+      .exec<VoteRow>(
+        "SELECT story_id, user_id, vote_value FROM story_votes WHERE story_id = ?",
+        storyId,
+      )
       .toArray();
 
     return Object.fromEntries(rows.map(row => [row.user_id, row.vote_value]));
   }
 
-  private readRevealedVotes(storyId: string): VotesMap {
-    const rows = this.ctx.storage.sql
-      .exec<VoteRow>("SELECT story_id, user_id, vote_value FROM revealed_votes WHERE story_id = ?", storyId)
-      .toArray();
+  /** Reads everything a snapshot needs once; only the vote mask varies per viewer. */
+  private snapshotBuilder(): (viewerId: string) => RoomRealtimeSnapshot {
+    const metadata = this.readMetadata();
+    const stories = this.readStories();
+    const revision = this.readRevision();
+    const players = this.withOnlineState(metadata.players);
+    const activeStory = stories.find(story => ACTIVE_STORY_STATUSES.has(story.status));
+    const room = metadata.room
+      ? {
+          ...metadata.room,
+          activeStoryTitle: activeStory?.title ?? null,
+        }
+      : null;
+    const activeVotes = activeStory && (activeStory.status === "voting" || activeStory.status === "voted")
+      ? this.readVotes(activeStory.id)
+      : {};
 
-    return Object.fromEntries(rows.map(row => [row.user_id, row.vote_value]));
+    return viewerId => ({
+      revision,
+      room,
+      stories,
+      players,
+      votes: activeStory?.status === "voting"
+        ? votesForViewer(activeVotes, viewerId, false)
+        : activeStory?.status === "voted"
+          ? activeVotes
+          : {},
+    });
   }
 
-  private buildVotesMessage(
-    storyId: string,
-    viewerId: string,
-    revealVotes = false,
-  ): RoomRealtimeServerMessage {
-    const currentVotes = this.readVotes(storyId);
-    const revealedVotes = revealVotes ? this.readRevealedVotes(storyId) : {};
-    const votes = revealVotes && Object.keys(revealedVotes).length > 0
-      ? revealedVotes
-      : votesForViewer(currentVotes, viewerId, revealVotes);
-
-    return {
-      type: "votes",
-      storyId,
-      votes,
-    };
+  private buildSnapshot(viewerId: string): RoomRealtimeSnapshot {
+    return this.snapshotBuilder()(viewerId);
   }
 
   private buildSnapshotMessage(viewerId: string): RoomRealtimeServerMessage {
-    const state = this.readState();
-    const activeStory = state.stories.find(story => ["active", "voting", "voted"].includes(story.status));
-    const currentVotes = activeStory ? this.readVotes(activeStory.id) : {};
-    const revealedVotes = activeStory ? this.readRevealedVotes(activeStory.id) : {};
-
-    let votes: VotesMap = {};
-    if (activeStory?.status === "voting") {
-      votes = votesForViewer(currentVotes, viewerId, false);
-    } else if (activeStory?.status === "voted") {
-      votes = Object.keys(revealedVotes).length > 0 ? revealedVotes : currentVotes;
-    }
-
     return {
       type: "snapshot",
-      revision: this.readRevision(),
-      room: state.room,
-      stories: state.stories,
-      players: this.withOnlineState(state.players),
-      votes,
+      ...this.buildSnapshot(viewerId),
     };
   }
 
   private broadcastSnapshot(): void {
-    for (const socket of this.connectedSockets()) {
+    const sockets = this.connectedSockets();
+    if (sockets.length === 0) return;
+
+    const build = this.snapshotBuilder();
+    for (const socket of sockets) {
       const user = this.connectionUser(socket);
-      if (user) this.send(socket, this.buildSnapshotMessage(user.id));
+      if (user) this.send(socket, { type: "snapshot", ...build(user.id) });
     }
   }
 
-  private broadcastVotes(storyId: string, revealVotes = false): void {
-    for (const socket of this.connectedSockets()) {
+  private broadcastVotes(storyId: string): void {
+    const sockets = this.connectedSockets();
+    if (sockets.length === 0) return;
+
+    const currentVotes = this.readVotes(storyId);
+    for (const socket of sockets) {
       const user = this.connectionUser(socket);
-      if (user) this.send(socket, this.buildVotesMessage(storyId, user.id, revealVotes));
+      if (!user) continue;
+      this.send(socket, {
+        type: "votes",
+        storyId,
+        votes: votesForViewer(currentVotes, user.id, false),
+      });
     }
   }
 
   private withOnlineState(
-    players: RoomRealtimeState["players"],
+    players: RoomMetadataState["players"],
     excludedSocket?: WebSocket,
   ) {
     const onlineIds = new Set(this.connectedUsers(excludedSocket).map(user => user.id));
@@ -529,7 +899,7 @@ export class RoomSession extends DurableObject<Env> {
   }
 
   private broadcastPresence(excludedSocket?: WebSocket): void {
-    const players = this.withOnlineState(this.readState().players, excludedSocket);
+    const players = this.withOnlineState(this.readMetadata().players, excludedSocket);
     this.broadcast({ type: "presence", players }, excludedSocket);
   }
 

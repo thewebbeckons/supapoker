@@ -4,5 +4,9 @@ export default defineEventHandler(async (event) => {
   if (!roomId) throw createError({ statusCode: 400, message: "Room ID is required." });
 
   await requireRoomParticipant(roomId, user.id);
-  return listRoomStories(roomId);
+  return getRoomSessionStub(event, roomId)
+    .listStories()
+    .catch((error: unknown) => {
+      throw toRoomSessionHttpError(error);
+    });
 });

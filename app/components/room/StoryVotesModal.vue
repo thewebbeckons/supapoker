@@ -20,22 +20,40 @@ const isOpen = computed({
 
 const votes = ref<Record<string, string>>({})
 const isLoading = ref(false)
+const loadError = ref<string | null>(null)
+let requestId = 0
 
-watch(() => props.story, async (story) => {
-    if (!story) {
+async function loadVotes() {
+    const story = props.story
+    if (!props.modelValue || !story) return
+
+    const currentRequest = ++requestId
+    isLoading.value = true
+    loadError.value = null
+    try {
+        const result = await $fetch<Record<string, string>>(`/api/rooms/${story.room_id}/stories/${story.id}/votes`)
+        if (currentRequest === requestId) votes.value = result
+    } catch (error: any) {
+        if (currentRequest !== requestId) return
         votes.value = {}
-        isLoading.value = false
+        loadError.value = error?.data?.message ?? 'Unable to load votes for this story.'
+    } finally {
+        if (currentRequest === requestId) isLoading.value = false
+    }
+}
+
+// Only fetch while the modal is open; the selected story is shared with the
+// edit and delete modals, which must not trigger vote requests.
+watch([() => props.modelValue, () => props.story?.id], ([open, storyId]) => {
+    if (open && storyId) {
+        void loadVotes()
         return
     }
-    isLoading.value = true
-    try {
-        votes.value = await $fetch<Record<string, string>>(`/api/rooms/${story.room_id}/stories/${story.id}/votes`)
-    } catch {
-        votes.value = {}
-    } finally {
+    if (!open) {
+        requestId += 1
         isLoading.value = false
     }
-})
+}, { immediate: true })
 </script>
 
 <template>
@@ -44,6 +62,10 @@ watch(() => props.story, async (story) => {
         <template #body>
             <div v-if="isLoading" class="flex justify-center py-8">
                 <UProgress animation="carousel" />
+            </div>
+            <div v-else-if="loadError" class="flex flex-col items-center gap-3 py-8 text-center" role="alert">
+                <p class="text-sm text-error-400">{{ loadError }}</p>
+                <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Try again" @click="loadVotes" />
             </div>
             <RoomVoteResults v-else :votes="votes" :cards="cardValues" />
         </template>

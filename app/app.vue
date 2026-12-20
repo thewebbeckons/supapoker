@@ -4,7 +4,8 @@ const posthog = usePostHog();
 
 watch([user, ready], ([currentUser, isReady]) => {
   if (isReady && currentUser && !currentUser.isAnonymous) {
-    posthog?.identify(currentUser.id, { name: currentUser.name });
+    // Identify by account ID only; display names stay out of analytics.
+    posthog?.identify(currentUser.id);
   }
 }, { immediate: true });
 </script>

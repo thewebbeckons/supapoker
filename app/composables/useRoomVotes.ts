@@ -18,6 +18,8 @@ export function useRoomVotes(
   const posthog = usePostHog();
   const votes = realtime.votes;
   const selectedCard = ref<string | null>(null);
+  /** Set when the last vote could not be saved, so the UI can say so next to the cards. */
+  const voteError = ref<string | null>(null);
   let acceptedVote: string | null = null;
   let queuedVote: QueuedVote | null = null;
   let isSendingVote = false;
@@ -49,7 +51,12 @@ export function useRoomVotes(
             body: { value: vote.value },
           });
           acceptedVote = vote.value;
-        } catch {
+          voteError.value = null;
+          posthog?.capture("vote_submitted", { room_id: toValue(roomId), story_id: vote.storyId, card_value: vote.value });
+        } catch (error: any) {
+          if (activeStory.value?.id === vote.storyId && isVoting.value) {
+            voteError.value = error?.data?.message ?? "Your vote wasn't saved. Pick a card to try again.";
+          }
           if (!queuedVote
             && activeStory.value?.id === vote.storyId
             && selectedCard.value === vote.value) {
@@ -70,7 +77,7 @@ export function useRoomVotes(
 
     selectedCard.value = cardValue;
     setMyVisibleVote(cardValue);
-    posthog?.capture("vote_submitted", { room_id: toValue(roomId), story_id: story.id, card_value: cardValue });
+    voteError.value = null;
     queuedVote = { storyId: story.id, value: cardValue };
     void flushVotes();
   }
@@ -79,6 +86,7 @@ export function useRoomVotes(
     [() => activeStory.value?.id, () => activeStory.value?.status, votes, () => user.value?.id],
     () => {
       if (!isEnabled.value || !isVoting.value || !user.value) {
+        voteError.value = null;
         selectedCard.value = null;
         acceptedVote = null;
         queuedVote = null;
@@ -103,5 +111,6 @@ export function useRoomVotes(
     votes,
     selectedCard,
     selectCard,
+    voteError,
   };
 }

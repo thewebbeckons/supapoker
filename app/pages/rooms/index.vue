@@ -10,6 +10,7 @@ interface RoomListItem {
   id: string;
   name: string;
   description: string | null;
+  activeStoryTitle: string | null;
   role: "creator" | "participant";
   lastUsed: string;
 }
@@ -44,6 +45,7 @@ const {
   data: rooms,
   refresh,
   status,
+  error: roomsError,
 } = await useAsyncData(
   "rooms",
   async () => {
@@ -117,20 +119,30 @@ async function createRoom() {
       <p class="text-neutral-400">Manage your poker rooms.</p>
     </div>
 
-    <div class="flex justify-between items-center gap-4">
-      <div class="flex items-center gap-2">
-        <UInput v-model="search" icon="i-lucide-search" placeholder="Search rooms..." class="w-full max-w-xs" />
+    <div class="flex flex-wrap justify-between items-center gap-4">
+      <div class="flex flex-1 flex-wrap items-center gap-2">
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Search rooms..."
+          aria-label="Search rooms"
+          class="w-full min-w-48 sm:max-w-xs"
+        />
         <UButton label="Create Room" icon="i-lucide-plus" color="primary" @click="openCreateRoomModal" />
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" role="group" aria-label="Room layout">
         <UButton
           icon="i-lucide-layout-grid"
+          aria-label="Grid view"
+          :aria-pressed="viewMode === 'card'"
           :color="viewMode === 'card' ? 'primary' : 'neutral'"
           :variant="viewMode === 'card' ? 'solid' : 'ghost'"
           @click="viewMode = 'card'"
         />
         <UButton
           icon="i-lucide-list"
+          aria-label="List view"
+          :aria-pressed="viewMode === 'list'"
           :color="viewMode === 'list' ? 'primary' : 'neutral'"
           :variant="viewMode === 'list' ? 'solid' : 'ghost'"
           @click="viewMode = 'list'"
@@ -139,11 +151,16 @@ async function createRoom() {
     </div>
 
     <div v-if="status === 'pending'" class="flex justify-center py-12">
-      <UProgress animation="carousel" />
+      <UProgress animation="carousel" class="max-w-xs" />
+    </div>
+
+    <div v-else-if="roomsError" class="flex flex-col items-center gap-3 py-12 text-center" role="alert">
+      <p class="text-neutral-400">We couldn't load your rooms.</p>
+      <UButton label="Try again" icon="i-lucide-refresh-cw" color="neutral" variant="outline" @click="() => refresh()" />
     </div>
 
     <div v-else-if="filteredRooms.length === 0" class="text-center py-12 text-neutral-500">
-      No rooms found.
+      {{ search ? "No rooms match your search." : "No rooms yet. Create one to get started." }}
     </div>
 
     <div v-else-if="viewMode === 'card'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -160,9 +177,15 @@ async function createRoom() {
           </div>
         </template>
 
-        <div class="flex items-center justify-between">
-          <LastUsedTime :time="room.lastUsed" />
-          <UButton :to="`/rooms/${room.id}`" label="Open" icon="i-lucide-arrow-right" trailing />
+        <div class="space-y-3">
+          <p v-if="room.activeStoryTitle" class="flex items-center gap-1.5 text-xs text-neutral-400 truncate" :title="room.activeStoryTitle">
+            <UIcon name="i-lucide-layers" class="size-3.5 shrink-0 text-primary-400" aria-hidden="true" />
+            <span class="truncate">{{ room.activeStoryTitle }}</span>
+          </p>
+          <div class="flex items-center justify-between">
+            <LastUsedTime :time="room.lastUsed" />
+            <UButton :to="`/rooms/${room.id}`" label="Open" icon="i-lucide-arrow-right" trailing />
+          </div>
         </div>
       </UCard>
     </div>
@@ -174,11 +197,15 @@ async function createRoom() {
         :to="`/rooms/${room.id}`"
         class="flex items-center justify-between gap-4 p-4 border-b border-neutral-200 dark:border-neutral-800 last:border-b-0 hover:bg-neutral-50 dark:hover:bg-neutral-900"
       >
-        <div>
+        <div class="min-w-0">
           <p class="font-medium">{{ room.name }}</p>
           <p class="text-sm text-neutral-500">{{ room.description || 'No description' }}</p>
+          <p v-if="room.activeStoryTitle" class="flex items-center gap-1.5 mt-1 text-xs text-neutral-400 truncate" :title="room.activeStoryTitle">
+            <UIcon name="i-lucide-layers" class="size-3.5 shrink-0 text-primary-400" aria-hidden="true" />
+            <span class="truncate">{{ room.activeStoryTitle }}</span>
+          </p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 shrink-0">
           <LastUsedTime :time="room.lastUsed" />
           <UIcon name="i-lucide-arrow-right" />
         </div>

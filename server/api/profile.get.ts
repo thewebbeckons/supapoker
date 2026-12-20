@@ -1,6 +1,3 @@
-import { eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
-
 export default defineEventHandler(async (event) => {
   const user = await requireRegisteredAppUser(event);
   const profile = await ensureProfileForUser({
@@ -19,7 +16,7 @@ export default defineEventHandler(async (event) => {
     user_id: profile.userId,
     name: profile.name,
     avatarPath: profile.avatarPath,
-    avatar: avatarUrlFromPath(profile.avatarPath),
+    avatar: avatarUrlFromPath(profile.avatarPath, profile.updatedAt),
     email: user.email,
   };
 });

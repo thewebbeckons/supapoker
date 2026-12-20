@@ -12,6 +12,7 @@ const emit = defineEmits<{
 }>()
 
 const toast = useToast()
+const { homePath, refresh: refreshCurrentUser } = useCurrentUser()
 const isDeleting = ref(false)
 
 const isOpen = computed({
@@ -35,7 +36,9 @@ async function executeDelete() {
 
     toast.add({ title: 'Success', description: 'Room deleted.', color: 'success' })
     isOpen.value = false
-    navigateTo('/rooms')
+    // Deleting a guest's room frees their guest room slot.
+    await refreshCurrentUser()
+    await navigateTo(homePath.value)
 }
 </script>
 

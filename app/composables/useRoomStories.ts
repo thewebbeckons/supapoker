@@ -74,7 +74,7 @@ export function useRoomStories(
         method: "POST",
         body: { type, storyId },
       });
-      await refreshStories();
+      if (!realtime.isConnected.value) await refreshStories();
     } catch (error: any) {
       toast.add({
         title: "Error",

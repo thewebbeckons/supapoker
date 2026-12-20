@@ -78,7 +78,7 @@ const handler = {
       if (!authResponse.ok) return authResponse;
 
       const bootstrap: unknown = await authResponse.json();
-      if (!isRoomSocketBootstrap(bootstrap) || bootstrap.state.room?.id !== roomId) {
+      if (!isRoomSocketBootstrap(bootstrap) || bootstrap.metadata.room?.id !== roomId) {
         console.error(JSON.stringify({
           message: "invalid room socket bootstrap",
           roomId,
@@ -87,7 +87,7 @@ const handler = {
       }
 
       const stub = env.ROOM_SESSION.getByName(roomId);
-      await stub.commitStateSync(bootstrap.syncSequence, bootstrap.state);
+      await stub.commitMetadataSync(bootstrap.syncSequence, bootstrap.metadata);
 
       const headers = new Headers(request.headers);
       headers.set(ROOM_SESSION_USER_HEADER, encodeRoomConnectionUser(bootstrap.user));

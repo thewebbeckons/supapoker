@@ -3,7 +3,7 @@ import { db, schema } from "hub:db";
 import { z } from "zod";
 
 const updateRoomSchema = z.object({
-  name: z.string().min(1).max(120).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(500).nullable().optional(),
   adminUserId: z.string().min(1).optional(),
 });

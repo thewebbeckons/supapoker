@@ -99,6 +99,13 @@ async function transferAdmin() {
                 adminUserId: transferTarget.id,
             },
         })
+    } catch (error: any) {
+        toast.add({
+            title: 'Unable to transfer room',
+            description: error?.data?.message ?? error?.message ?? 'Please try again.',
+            color: 'error',
+        })
+        return
     } finally {
         isTransferring.value = false
     }

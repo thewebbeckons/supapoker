@@ -6,9 +6,9 @@ export default defineEventHandler(async (event) => {
   if (!roomId) throw createError({ statusCode: 400, message: "Room ID is required." });
 
   await requireRoomParticipant(roomId, user.id);
-  const syncSequence = await getRoomSessionStub(event, roomId).beginStateSync();
-  const state = await getRoomRealtimeSnapshot(roomId);
-  const currentPlayer = state.players.find(player => player.id === user.id);
+  const syncSequence = await getRoomSessionStub(event, roomId).beginMetadataSync();
+  const metadata = await getRoomMetadataSnapshot(roomId);
+  const currentPlayer = metadata.players.find(player => player.id === user.id);
 
   return {
     syncSequence,
@@ -17,6 +17,6 @@ export default defineEventHandler(async (event) => {
       name: currentPlayer?.name ?? user.name ?? user.email,
       avatar: currentPlayer?.avatar ?? `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`,
     },
-    state,
+    metadata,
   } satisfies RoomSocketBootstrap;
 });

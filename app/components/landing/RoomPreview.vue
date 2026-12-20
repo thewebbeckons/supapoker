@@ -29,7 +29,7 @@ function pokeTeam() {
       <div class="window-dots" aria-hidden="true"><i /><i /><i /></div>
       <div class="window-address">
         <UIcon name="i-lucide-lock-keyhole" />
-        supapoker.com/rooms/sprint-24
+        supapoker.dev/rooms/sprint-24
       </div>
       <div class="window-live"><i /> CONNECTED</div>
     </div>

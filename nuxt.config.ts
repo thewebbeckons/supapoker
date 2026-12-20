@@ -38,6 +38,11 @@ export default defineNuxtConfig({
       "/api/_evlog/**",
       "/favicon.ico",
       "/robots.txt",
+      // Credential-bearing callbacks: the reset token is a path segment and
+      // the verification token a query param, so never record these requests.
+      "/api/auth/reset-password/**",
+      "/api/auth/verify-email",
+      "/api/auth/verify-email/**",
     ],
     redact: {
       paths: [
@@ -120,6 +125,9 @@ export default defineNuxtConfig({
     clientConfig: {
       capture_pageview: true,
       capture_exceptions: true,
+      // Strip credentials from captured URLs (e.g. /reset-password?token=…).
+      mask_personal_data_properties: true,
+      custom_personal_data_properties: ["token", "error"],
       __add_tracing_headers: ["localhost", "supapoker.dev"],
     },
     serverConfig: {

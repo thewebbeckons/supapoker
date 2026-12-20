@@ -8,7 +8,7 @@ const route = useRoute();
 const roomId = computed(() => String(route.params.id));
 const { user, refresh: refreshCurrentUser } = useCurrentUser();
 const toast = useToast();
-const { copy } = useClipboard();
+const { copy, copied } = useClipboard({ legacy: true });
 const posthog = usePostHog();
 
 const isEditModalOpen = ref(false);
@@ -23,13 +23,22 @@ const isJoinModalOpen = ref(false);
 const isJoiningRoom = ref(false);
 const joinDisplayName = ref("");
 const pokeBurstKey = ref(0);
+const {
+    token: turnstileToken,
+    failed: turnstileFailed,
+    siteKey: turnstileSiteKey,
+    enabled: turnstileEnabled,
+    solved: turnstileSolved,
+    headers: turnstileHeaders,
+    reset: resetTurnstile,
+} = useAuthTurnstile();
 
 const {
     data: inviteRoom,
     status: inviteStatus,
     error: inviteError,
 } = await useAsyncData(
-    `room-invite-${roomId.value}`,
+    () => `room-invite-${roomId.value}`,
     () => $fetch<{ id: string; name: string; description: string | null }>(`/api/rooms/${roomId.value}/invite`),
     { watch: [roomId] },
 );
@@ -40,7 +49,7 @@ const {
     error: roomError,
     refresh: refreshAccess,
 } = await useAsyncData(
-    `room-access-${roomId.value}`,
+    () => `room-access-${roomId.value}`,
     async () => {
         if (!user.value) return null;
         return $fetch<{ room: Room; isParticipant: boolean }>(`/api/rooms/${roomId.value}`);
@@ -85,7 +94,11 @@ async function joinRoom() {
 
     try {
         if (!user.value) {
-            const result = await authClient.signIn.anonymous();
+            // Anonymous sign-in is captcha-gated; tokens are single-use either way.
+            const result = await authClient.signIn.anonymous({
+                fetchOptions: { headers: turnstileHeaders() },
+            });
+            resetTurnstile();
             if (result.error) throw new Error(result.error.message || "Unable to start a guest session.");
             await refreshCurrentUser();
         }
@@ -125,8 +138,10 @@ const isRoomLoading = computed(() => {
     return Boolean(user.value && (roomStatus.value === "idle" || roomStatus.value === "pending"));
 });
 
+const needsJoinChallenge = computed(() => !user.value);
 const canJoinRoom = computed(() => {
     if (isJoiningRoom.value) return false;
+    if (needsJoinChallenge.value && !turnstileSolved.value) return false;
     if (!user.value || user.value.isAnonymous) return joinDisplayName.value.trim().length >= 2;
     return true;
 });
@@ -140,16 +155,8 @@ const showRoomError = computed(() => {
 
 const realtime = useRoomRealtime(roomId, hasJoinedRoom);
 const connectionStatus = realtime.status;
-const room = computed(() => {
-    const realtimeRoom = realtime.room.value;
-    const accessRoom = initialRoom.value;
-    if (!realtimeRoom) return accessRoom;
-    if (!accessRoom) return realtimeRoom;
-
-    const realtimeUpdatedAt = Date.parse(realtimeRoom.updatedAt || realtimeRoom.updated_at);
-    const accessUpdatedAt = Date.parse(accessRoom.updatedAt || accessRoom.updated_at);
-    return accessUpdatedAt > realtimeUpdatedAt ? accessRoom : realtimeRoom;
-});
+const realtimeError = realtime.error;
+const room = computed(() => realtime.room.value ?? initialRoom.value);
 
 const canEdit = computed(() => {
     return !!(
@@ -178,7 +185,7 @@ const {
     removeStoryLocally,
 } = useRoomStories(roomId, realtime, hasJoinedRoom);
 
-const { votes, selectedCard, selectCard } = useRoomVotes(
+const { votes, selectedCard, selectCard, voteError } = useRoomVotes(
     roomId,
     realtime,
     activeStory,
@@ -238,7 +245,7 @@ function onDeleteStory(story: Story) {
 function onStoryEditSuccess(story: Story) {
     updateStoryLocally(story.id, story);
     selectedStory.value = story;
-    void refreshStories();
+    if (!realtime.isConnected.value) void refreshStories();
 }
 
 function onViewVotes(story: Story) {
@@ -250,22 +257,29 @@ function onStoryDeleteSuccess() {
     if (selectedStory.value) removeStoryLocally(selectedStory.value.id);
     selectedStory.value = null;
     isStoryDeleteModalOpen.value = false;
-    void refreshStories();
+    if (!realtime.isConnected.value) void refreshStories();
+}
+
+function onStoriesCreated() {
+    if (!realtime.isConnected.value) void refreshStories();
 }
 
 async function onRoomEditSuccess() {
-    await Promise.all([refreshAccess(), realtime.refresh()]);
+    // An admin transfer can change the caller's guest room ownership.
+    await Promise.all([
+        refreshAccess(),
+        realtime.isConnected.value ? Promise.resolve() : realtime.refresh(),
+        refreshCurrentUser(),
+    ]);
 }
 
-function copyRoomUrl(): void {
-    const inviteUrl = new URL(`/rooms/${roomId.value}`, window.location.origin);
+async function copyRoomUrl(): Promise<void> {
+    const inviteUrl = new URL(`/rooms/${roomId.value}`, window.location.origin).toString();
 
-    copy(inviteUrl.toString());
-    toast.add({
-        title: "Copied!",
-        description: "Room URL copied to clipboard.",
-        color: "success",
-    });
+    await copy(inviteUrl);
+    toast.add(copied.value
+        ? { title: "Copied!", description: "Room URL copied to clipboard.", color: "success" }
+        : { title: "Couldn't copy the link", description: inviteUrl, color: "warning" });
 }
 
 watch(stories, (nextStories) => {
@@ -306,7 +320,7 @@ watch(stories, (nextStories) => {
             class="mt-4"
             icon="i-lucide-arrow-left"
         >
-            Back to Dashboard
+            {{ user && !user.isAnonymous ? "Back to rooms" : "Back to home" }}
         </UButton>
     </div>
 
@@ -351,6 +365,20 @@ watch(stories, (nextStories) => {
                             @keyup.enter="joinRoom"
                         />
                     </UFormField>
+
+                    <ClientOnly>
+                        <TurnstileWidget
+                            v-if="needsJoinChallenge && turnstileEnabled"
+                            ref="turnstileWidget"
+                            v-model="turnstileToken"
+                            :site-key="turnstileSiteKey"
+                            :action="AUTH_TURNSTILE_ACTION"
+                            @error="turnstileFailed = true"
+                        />
+                    </ClientOnly>
+                    <p v-if="turnstileFailed" class="text-xs text-error-400" role="alert">
+                        The security check could not load. Please refresh and try again.
+                    </p>
 
                     <p v-if="!user || user.isAnonymous" class="text-xs text-neutral-500">
                         Prefer a permanent profile?
@@ -509,6 +537,17 @@ watch(stories, (nextStories) => {
                         :is-voting="isVoting"
                         @update:model-value="selectCard"
                     />
+
+                    <div class="stage-feedback" aria-live="polite">
+                        <p v-if="voteError" class="stage-alert" role="alert">
+                            <UIcon name="i-lucide-circle-alert" aria-hidden="true" />
+                            {{ voteError }}
+                        </p>
+                        <p v-else-if="realtimeError && connectionStatus !== 'connected'" class="stage-notice">
+                            <UIcon name="i-lucide-wifi-off" aria-hidden="true" />
+                            {{ realtimeError }}
+                        </p>
+                    </div>
                 </section>
 
                 <RoomStoriesPanel
@@ -545,7 +584,7 @@ watch(stories, (nextStories) => {
         <RoomNewStoryModal
             v-model="isNewStoryModalOpen"
             :room="room ?? null"
-            @success="refreshStories"
+            @success="onStoriesCreated"
         />
 
         <!-- Delete Room Modal -->
@@ -658,6 +697,12 @@ watch(stories, (nextStories) => {
 .story-state > i { width: 5px; height: 5px; border-radius: 999px; background: currentColor; }
 .story-state :deep(.room-timer) { margin-left: 0.35rem; }
 .empty-story-copy { margin-top: 0.6rem; color: #a8a8b2; font-size: 0.82rem; }
+
+.stage-feedback { min-height: 1.5rem; margin-top: 1.25rem; }
+.stage-alert,
+.stage-notice { display: flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; }
+.stage-alert { color: #fca5a5; }
+.stage-notice { color: #fcd34d; }
 
 @media (max-width: 960px) {
     .room-shell { grid-template-columns: minmax(0, 1fr) 14rem; }

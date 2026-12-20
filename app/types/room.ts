@@ -11,6 +11,7 @@ export interface Room {
     adminUserId: string
     cardDeckId: CardDeckId
     cardValues: string[]
+    activeStoryTitle: string | null
     createdAt: string
     updatedAt: string
     created_at: string
@@ -40,17 +41,6 @@ export interface Profile {
     avatar: string | null
 }
 
-export interface StoryVoteSnapshot {
-    storyId: string
-    story_id: string
-    userId: string
-    user_id: string
-    voteValue: string
-    vote_value: string
-    createdAt: string
-    created_at: string
-}
-
 export interface Player {
     id: string
     name: string
@@ -74,24 +64,28 @@ export interface ConnectedRoomUser {
     avatar: string
 }
 
-export interface RoomRealtimeState {
+export interface RoomMetadataState {
     room: Room | null
-    stories: Story[]
     players: Player[]
 }
 
+export interface RoomRealtimeState extends RoomMetadataState {
+    stories: Story[]
+}
+
 export interface RoomRealtimeSnapshot extends RoomRealtimeState {
+    revision: number
     votes: VotesMap
 }
 
 export interface RoomSocketBootstrap {
     syncSequence: number
     user: ConnectedRoomUser
-    state: RoomRealtimeState
+    metadata: RoomMetadataState
 }
 
 export type RoomRealtimeServerMessage =
-    | ({ type: 'snapshot', revision: number } & RoomRealtimeSnapshot)
+    | ({ type: 'snapshot' } & RoomRealtimeSnapshot)
     | { type: 'presence', players: Player[] }
     | { type: 'votes', storyId: string, votes: VotesMap }
     | { type: 'poke', id: string, fromUserId: string }

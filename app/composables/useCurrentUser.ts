@@ -15,6 +15,8 @@ export function useCurrentUser() {
 
   const loggedIn = computed(() => Boolean(user.value));
   const isRegistered = computed(() => Boolean(user.value && !user.value.isAnonymous));
+  /** Where to send someone leaving a room: guests have no rooms dashboard. */
+  const homePath = computed(() => isRegistered.value ? "/rooms" : "/");
 
   async function refresh() {
     try {
@@ -45,6 +47,7 @@ export function useCurrentUser() {
     ready,
     loggedIn,
     isRegistered,
+    homePath,
     guestRoomId,
     refresh,
     signOut,

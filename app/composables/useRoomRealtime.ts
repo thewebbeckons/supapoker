@@ -1,6 +1,7 @@
 import type {
   Room,
   RoomConnectionStatus,
+  RoomRealtimeSnapshot,
   RoomRealtimeState,
   Story,
   VotesMap,
@@ -11,10 +12,6 @@ import {
 } from "~/utils/room-realtime";
 
 type RoomIdSource = MaybeRefOrGetter<string>;
-
-interface RoomHttpSnapshot extends RoomRealtimeState {
-  votes?: VotesMap;
-}
 
 export interface RoomRealtimeSession {
   room: Readonly<Ref<Room | null>>;
@@ -48,11 +45,15 @@ function errorStatus(error: unknown): number | undefined {
   return undefined;
 }
 
+const HEARTBEAT_INTERVAL_MS = 25_000;
+const HEARTBEAT_TIMEOUT_MS = 2 * HEARTBEAT_INTERVAL_MS + 5_000;
+
 export function useRoomRealtime(
   roomId: RoomIdSource,
   isEnabled: Ref<boolean> = ref(true),
 ): RoomRealtimeSession {
   const requestUrl = useRequestURL();
+  const { homePath, refresh: refreshCurrentUser } = useCurrentUser();
   const resolvedRoomId = computed(() => toValue(roomId));
   const room = ref<Room | null>(null);
   const stories = ref<Story[]>([]);
@@ -66,12 +67,12 @@ export function useRoomRealtime(
   let socket: WebSocket | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  let lastMessageAt = 0;
   let shouldReconnect = false;
   let reconnectAttempt = 0;
   let socketGeneration = 0;
   let refreshRequestId = 0;
-  let latestRevision = 0;
-  let hasRealtimeSnapshot = false;
+  let latestRevision = -1;
 
   function websocketUrl(id: string) {
     const protocol = requestUrl.protocol === "https:" ? "wss:" : "ws:";
@@ -82,6 +83,12 @@ export function useRoomRealtime(
     if (!reconnectTimer) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
+  }
+
+  /** The room is gone: refresh guest ownership, then leave for the right home. */
+  async function leaveRoom() {
+    await refreshCurrentUser();
+    await navigateTo(homePath.value);
   }
 
   function clearHeartbeat() {
@@ -97,8 +104,7 @@ export function useRoomRealtime(
     votes.value = {};
     lastPokeId.value = null;
     error.value = null;
-    latestRevision = 0;
-    hasRealtimeSnapshot = false;
+    latestRevision = -1;
     refreshRequestId += 1;
   }
 
@@ -117,25 +123,15 @@ export function useRoomRealtime(
     status.value = nextStatus;
   }
 
-  function applyHttpSnapshot(snapshot: RoomHttpSnapshot) {
+  function applySnapshot(snapshot: RoomRealtimeSnapshot) {
+    if (snapshot.revision < latestRevision) return;
+
+    latestRevision = snapshot.revision;
     room.value = snapshot.room;
     stories.value = snapshot.stories;
-
-    if (!hasRealtimeSnapshot) {
-      players.value = snapshot.players;
-    } else {
-      const currentOnlineState = new Map(
-        players.value.map(player => [player.id, player.isOnline]),
-      );
-      players.value = snapshot.players.map(player => ({
-        ...player,
-        isOnline: currentOnlineState.get(player.id) ?? false,
-      }));
-    }
-
-    if (Object.prototype.hasOwnProperty.call(snapshot, "votes")) {
-      votes.value = snapshot.votes ?? {};
-    }
+    players.value = snapshot.players;
+    votes.value = snapshot.votes;
+    error.value = null;
   }
 
   function applyMessage(raw: string) {
@@ -143,15 +139,7 @@ export function useRoomRealtime(
     if (!message) return;
 
     if (message.type === "snapshot") {
-      if (message.revision < latestRevision) return;
-
-      latestRevision = message.revision;
-      hasRealtimeSnapshot = true;
-      room.value = message.room;
-      stories.value = message.stories;
-      players.value = message.players;
-      votes.value = message.votes;
-      error.value = null;
+      applySnapshot(message);
       return;
     }
 
@@ -168,7 +156,7 @@ export function useRoomRealtime(
 
     if (message.type === "room_deleted") {
       stopConnection("disconnected");
-      void navigateTo("/rooms");
+      void leaveRoom();
       return;
     }
 
@@ -188,13 +176,13 @@ export function useRoomRealtime(
     const revisionAtStart = latestRevision;
 
     try {
-      const snapshot = await $fetch<RoomHttpSnapshot>(`/api/rooms/${id}/snapshot`);
+      const snapshot = await $fetch<RoomRealtimeSnapshot>(`/api/rooms/${id}/snapshot`);
       if (requestId !== refreshRequestId
         || id !== resolvedRoomId.value
         || !isEnabled.value
         || latestRevision !== revisionAtStart) return;
 
-      applyHttpSnapshot(snapshot);
+      applySnapshot(snapshot);
     } catch (cause) {
       if (requestId !== refreshRequestId) return;
 
@@ -203,7 +191,7 @@ export function useRoomRealtime(
         stopConnection("disconnected");
         resetState();
         status.value = "disconnected";
-        void navigateTo("/rooms");
+        void leaveRoom();
         return;
       }
       if (statusCode === 401 || statusCode === 403) {
@@ -246,13 +234,34 @@ export function useRoomRealtime(
       status.value = "connected";
       error.value = null;
       clearHeartbeat();
+      lastMessageAt = Date.now();
       heartbeatTimer = setInterval(() => {
+        if (socket !== candidate) return;
+
+        // A half-open socket (sleeping laptop, dropped Wi-Fi) never fires
+        // "close" promptly. If nothing, not even a pong, has arrived for two
+        // heartbeats, abandon it and reconnect.
+        if (Date.now() - lastMessageAt > HEARTBEAT_TIMEOUT_MS) {
+          socket = null;
+          clearHeartbeat();
+          try {
+            candidate.close();
+          } catch {
+            // Already closing.
+          }
+          error.value = "Realtime connection lost. Reconnecting…";
+          void refresh();
+          scheduleReconnect();
+          return;
+        }
+
         if (candidate.readyState === WebSocket.OPEN) candidate.send("ping");
-      }, 25_000);
+      }, HEARTBEAT_INTERVAL_MS);
     });
 
     candidate.addEventListener("message", (event) => {
       if (socket !== candidate || generation !== socketGeneration) return;
+      lastMessageAt = Date.now();
       if (event.data === "pong" || typeof event.data !== "string") return;
       applyMessage(event.data);
     });
@@ -265,7 +274,7 @@ export function useRoomRealtime(
       if (event.code === ROOM_DELETED_CLOSE_CODE) {
         shouldReconnect = false;
         status.value = "disconnected";
-        void navigateTo("/rooms");
+        void leaveRoom();
         return;
       }
       if (!shouldReconnect || !isEnabled.value) {

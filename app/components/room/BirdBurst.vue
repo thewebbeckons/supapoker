@@ -60,10 +60,36 @@ function createBurstParticles(originX: number, originY: number, burstIndex: numb
   });
 }
 
+function prefersReducedMotion() {
+  return import.meta.client && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** A handful of birds that fade in place, for people who asked for less motion. */
+function calmBurst() {
+  particles.value = Array.from({ length: 5 }, (_, index) => ({
+    id: `calm-${index}-${crypto.randomUUID()}`,
+    emoji: "🐦",
+    x: 30 + index * 10,
+    y: 40,
+    dx: 0,
+    dy: 0,
+    rotate: 0,
+    size: 36,
+  }));
+  cleanupTimer = setTimeout(() => {
+    particles.value = [];
+  }, PARTICLE_ANIMATION_MS + 100);
+}
+
 function burst() {
   clearCleanupTimer();
   clearBurstTimers();
   particles.value = [];
+
+  if (prefersReducedMotion()) {
+    calmBurst();
+    return;
+  }
 
   for (let index = 0; index < BURST_COUNT; index += 1) {
     const timer = setTimeout(() => {
@@ -134,5 +160,16 @@ onUnmounted(() => {
     opacity: 0;
     transform: translate(calc(-50% + var(--bird-dx)), calc(-50% + var(--bird-dy))) scale(1.15) rotate(var(--bird-rotate));
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bird-particle {
+    animation-name: bird-fade;
+  }
+}
+
+@keyframes bird-fade {
+  0%, 100% { opacity: 0; }
+  20%, 70% { opacity: 1; }
 }
 </style>

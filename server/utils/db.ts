@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "hub:db";
 import type { CurrentUser } from "~/composables/useCurrentUser";
-import type { Player, Room, Story, StoryVoteSnapshot, VotesMap } from "~/types/room";
+import type { Player, Room, RoomMetadataState } from "~/types/room";
 import { DEFAULT_CARD_VALUES, isCardDeckId } from "~/utils/card-decks";
 import { requireRoomSessionNamespace } from "./cloudflare";
 
@@ -9,6 +9,64 @@ function toIso(value: Date | string | number | null | undefined) {
   if (!value) return new Date().toISOString();
   if (value instanceof Date) return value.toISOString();
   return new Date(value).toISOString();
+}
+
+/**
+ * D1 rejects any statement that binds more than 100 parameters, so multi-row
+ * `IN (...)` lookups must be split to stay under that ceiling.
+ */
+export const D1_MAX_BOUND_PARAMETERS = 100;
+
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  if (size < 1) throw new Error("Chunk size must be positive.");
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size));
+  }
+  return chunks;
+}
+
+const ROOM_SESSION_NOT_FOUND_MESSAGES = new Set([
+  "Story not found.",
+]);
+
+/**
+ * Errors the room Durable Object throws when a request races a state change
+ * (voting closed, story moved on, room deleted, completed story edited).
+ * They are expected outcomes of concurrent use, so they surface as 409s
+ * rather than 500s.
+ */
+const ROOM_SESSION_CONFLICT_MESSAGES = new Set([
+  "Voting is closed for this story.",
+  "Story is not accepting votes.",
+  "Room has been deleted.",
+  "Completed stories can't be edited.",
+  "Votes have not been revealed for this story.",
+]);
+
+const ROOM_SESSION_BAD_REQUEST_MESSAGES = new Set([
+  "Completed stories cannot be made active.",
+  "Only active or voted stories can start voting.",
+  "Only voting stories can stop voting.",
+  "Only voted stories can be completed.",
+]);
+
+export function toRoomSessionHttpError(error: unknown) {
+  if (error instanceof Error) {
+    if (ROOM_SESSION_NOT_FOUND_MESSAGES.has(error.message)) {
+      return createError({ statusCode: 404, message: error.message });
+    }
+    if (ROOM_SESSION_CONFLICT_MESSAGES.has(error.message)) {
+      return createError({ statusCode: 409, message: error.message });
+    }
+    if (ROOM_SESSION_BAD_REQUEST_MESSAGES.has(error.message)) {
+      return createError({ statusCode: 400, message: error.message });
+    }
+    if (error.message === "Invalid vote value.") {
+      return createError({ statusCode: 400, message: "That card is not part of this room's deck." });
+    }
+  }
+  return error;
 }
 
 export function mapRoom(row: typeof schema.rooms.$inferSelect): Room {
@@ -29,24 +87,7 @@ export function mapRoom(row: typeof schema.rooms.$inferSelect): Room {
     adminUserId: row.adminUserId,
     cardDeckId: isCardDeckId(row.cardDeckId) ? row.cardDeckId : "modified-fibonacci",
     cardValues,
-    createdAt: toIso(row.createdAt),
-    updatedAt: toIso(row.updatedAt),
-    created_at: toIso(row.createdAt),
-    updated_at: toIso(row.updatedAt),
-  };
-}
-
-export function mapStory(row: typeof schema.stories.$inferSelect): Story {
-  return {
-    id: row.id,
-    roomId: row.roomId,
-    room_id: row.roomId,
-    title: row.title,
-    status: row.status,
-    sortOrder: row.sortOrder,
-    finalEstimate: row.finalEstimate,
-    voteAverage: row.voteAverage,
-    voteCount: row.voteCount,
+    activeStoryTitle: row.activeStoryTitle ?? null,
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt),
     created_at: toIso(row.createdAt),
@@ -144,16 +185,6 @@ export async function requireRoomAdmin(roomId: string, userId: string) {
   return room;
 }
 
-export async function listRoomStories(roomId: string) {
-  const rows = await db
-    .select()
-    .from(schema.stories)
-    .where(eq(schema.stories.roomId, roomId))
-    .orderBy(asc(schema.stories.sortOrder), asc(schema.stories.createdAt));
-
-  return rows.map(mapStory);
-}
-
 export async function listRoomPlayers(roomId: string, adminUserId: string): Promise<Player[]> {
   const participants = await db
     .select()
@@ -166,13 +197,18 @@ export async function listRoomPlayers(roomId: string, adminUserId: string): Prom
     ...participants.map(participant => participant.userId),
   ]));
 
-  const [profiles, users] = await Promise.all([
-    db.select().from(schema.profiles).where(inArray(schema.profiles.userId, userIds)),
-    db
-      .select({ id: schema.user.id, isAnonymous: schema.user.isAnonymous })
-      .from(schema.user)
-      .where(inArray(schema.user.id, userIds)),
+  const idChunks = chunk(userIds, D1_MAX_BOUND_PARAMETERS - 10);
+  const [profileChunks, userChunks] = await Promise.all([
+    Promise.all(idChunks.map(ids =>
+      db.select().from(schema.profiles).where(inArray(schema.profiles.userId, ids)))),
+    Promise.all(idChunks.map(ids =>
+      db
+        .select({ id: schema.user.id, isAnonymous: schema.user.isAnonymous })
+        .from(schema.user)
+        .where(inArray(schema.user.id, ids)))),
   ]);
+  const profiles = profileChunks.flat();
+  const users = userChunks.flat();
 
   const profileMap = new Map(profiles.map(profile => [profile.userId, profile]));
   const anonymousMap = new Map(users.map(user => [user.id, user.isAnonymous === true]));
@@ -190,58 +226,14 @@ export async function listRoomPlayers(roomId: string, adminUserId: string): Prom
   });
 }
 
-export async function getRoomRealtimeSnapshot(roomId: string) {
+export async function getRoomMetadataSnapshot(roomId: string): Promise<RoomMetadataState> {
   const room = await requireRoom(roomId);
-  const [stories, players] = await Promise.all([
-    listRoomStories(roomId),
-    listRoomPlayers(roomId, room.adminUserId),
-  ]);
+  const players = await listRoomPlayers(roomId, room.adminUserId);
 
   return {
     room,
-    stories,
     players,
   };
-}
-
-export async function getRoomClientSnapshot(roomId: string) {
-  const snapshot = await getRoomRealtimeSnapshot(roomId);
-  const activeStory = snapshot.stories.find(story => ["active", "voting", "voted"].includes(story.status));
-
-  if (activeStory?.status === "voted") {
-    const rows = await listStoryVoteSnapshots(activeStory.id);
-    return {
-      ...snapshot,
-      votes: Object.fromEntries(rows.map(row => [row.userId, row.voteValue])) as VotesMap,
-    };
-  }
-
-  if (!activeStory || activeStory.status === "active") {
-    return {
-      ...snapshot,
-      votes: {} as VotesMap,
-    };
-  }
-
-  return snapshot;
-}
-
-export async function listStoryVoteSnapshots(storyId: string): Promise<StoryVoteSnapshot[]> {
-  const rows = await db
-    .select()
-    .from(schema.storyVoteSnapshots)
-    .where(eq(schema.storyVoteSnapshots.storyId, storyId));
-
-  return rows.map(row => ({
-    storyId: row.storyId,
-    story_id: row.storyId,
-    userId: row.userId,
-    user_id: row.userId,
-    voteValue: row.voteValue,
-    vote_value: row.voteValue,
-    createdAt: toIso(row.createdAt),
-    created_at: toIso(row.createdAt),
-  }));
 }
 
 export function getRoomSessionStub(event: Parameters<typeof requireRoomSessionNamespace>[0], roomId: string) {

@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { db, schema } from "hub:db";
 import { z } from "zod";
 
@@ -7,7 +6,7 @@ const avatarPathSchema = z
   .regex(/^[A-Za-z0-9_-]+\/avatar\.(gif|jpg|png|webp)$/, "Avatar path must be an uploaded avatar path.");
 
 const profileSchema = z.object({
-  name: z.string().min(2).max(80),
+  name: z.string().trim().min(2).max(80),
   avatarPath: avatarPathSchema.nullable().optional(),
 });
 
@@ -50,7 +49,7 @@ export default defineEventHandler(async (event) => {
     user_id: profile.userId,
     name: profile.name,
     avatarPath: profile.avatarPath,
-    avatar: avatarUrlFromPath(profile.avatarPath),
+    avatar: avatarUrlFromPath(profile.avatarPath, profile.updatedAt),
     email: user.email,
   };
 });

@@ -46,10 +46,14 @@ async function openFeedbackIssue(event: FormSubmitEvent<FeedbackSchema>) {
     ].join('\n')
   })
 
+  // A new tab keeps a live room (and its realtime connection) open.
   await navigateTo(
     `https://github.com/thewebbeckons/supapoker/issues/new?${params.toString()}`,
-    { external: true }
+    { external: true, open: { target: '_blank', windowFeatures: { noopener: true, noreferrer: true } } }
   )
+  open.value = false
+  feedback.title = ''
+  feedback.details = ''
 }
 </script>
 

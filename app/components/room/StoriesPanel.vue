@@ -18,11 +18,9 @@ const activeFilter = ref<'active' | 'completed' | 'all'>('active')
 
 const activeStories = computed(() => {
     const stories = props.stories?.filter(s => ['pending', 'active', 'voting', 'voted'].includes(s.status)) || []
-    return stories.sort((a, b) => {
-        if (a.status === 'active') return -1
-        if (b.status === 'active') return 1
-        return 0
-    })
+    // Keep the current story (active, voting, or revealed) pinned to the top.
+    const isCurrent = (story: Story) => story.status !== 'pending'
+    return [...stories].sort((a, b) => Number(isCurrent(b)) - Number(isCurrent(a)))
 })
 
 const completedStories = computed(() => {
@@ -55,14 +53,14 @@ function statusIcon(status: Story['status']) {
 <template>
     <section class="stories-panel">
         <div class="stories-toolbar">
-            <div class="stories-tabs" role="tablist" aria-label="Story filters">
-                <button type="button" :class="{ active: activeFilter === 'active' }" @click="activeFilter = 'active'">
+            <div class="stories-tabs" role="group" aria-label="Story filters">
+                <button type="button" :class="{ active: activeFilter === 'active' }" :aria-pressed="activeFilter === 'active'" @click="activeFilter = 'active'">
                     Active stories <small>{{ activeStories.length }}</small>
                 </button>
-                <button type="button" :class="{ active: activeFilter === 'completed' }" @click="activeFilter = 'completed'">
+                <button type="button" :class="{ active: activeFilter === 'completed' }" :aria-pressed="activeFilter === 'completed'" @click="activeFilter = 'completed'">
                     Completed <small>{{ completedStories.length }}</small>
                 </button>
-                <button type="button" :class="{ active: activeFilter === 'all' }" @click="activeFilter = 'all'">
+                <button type="button" :class="{ active: activeFilter === 'all' }" :aria-pressed="activeFilter === 'all'" @click="activeFilter = 'all'">
                     All <small>{{ allStories.length }}</small>
                 </button>
             </div>
@@ -89,7 +87,7 @@ function statusIcon(status: Story['status']) {
 
             <template v-else>
                 <div v-for="story in visibleStories" :key="story.id" class="story-row" :class="{ current: ['active', 'voting', 'voted'].includes(story.status) }">
-                    <UIcon :name="statusIcon(story.status)" class="story-icon" />
+                    <UIcon :name="statusIcon(story.status)" class="story-icon" aria-hidden="true" />
                     <span class="story-title">{{ story.title }}</span>
                     <span class="story-status">{{ story.status }}</span>
                     <div class="story-actions">
@@ -130,8 +128,12 @@ function statusIcon(status: Story['status']) {
 .current .story-icon, .current .story-status { color: #3b82f6; }
 .story-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-status { color: #a1a1aa; font-size: 0.63rem; letter-spacing: 0.12em; text-transform: uppercase; }
-.story-actions { display: flex; min-width: 5.5rem; justify-content: flex-end; opacity: 0.38; transition: opacity 160ms ease; }
-.story-row:hover .story-actions, .story-actions:focus-within { opacity: 1; }
+.story-actions { display: flex; min-width: 5.5rem; justify-content: flex-end; transition: opacity 160ms ease; }
+/* Fade row actions only where hover exists; touch devices always see them. */
+@media (hover: hover) {
+    .story-actions { opacity: 0.38; }
+    .story-row:hover .story-actions, .story-actions:focus-within { opacity: 1; }
+}
 .story-actions :deep(button) { border-radius: 0; }
 .empty-stories { display: flex; min-height: 8.5rem; align-items: center; justify-content: center; gap: 0.55rem; color: #a1a1aa; font-size: 0.78rem; }
 .empty-stories :deep(svg) { width: 0.9rem; height: 0.9rem; }
