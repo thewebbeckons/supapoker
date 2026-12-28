@@ -12,15 +12,15 @@ const props = withDefaults(
   },
 );
 
-const fontStack =
-  "'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
+const sansStack =
+  "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 const textStyle = computed(() => ({
   margin: props.margin,
-  color: props.tone === "muted" ? "#8b8b95" : "#d4d4d8",
-  fontFamily: fontStack,
+  color: props.tone === "muted" ? "#8e8e98" : "#d4d4d9",
+  fontFamily: sansStack,
   fontSize: "14px",
-  lineHeight: "1.7",
+  lineHeight: "1.65",
 }));
 </script>
 

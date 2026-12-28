@@ -12,7 +12,7 @@ defineProps<{
 <template>
   <EmailLayout
     title="Reset your password"
-    preview="Use this secure link to reset your SupaPoker password."
+    preview="Use this link to reset your SupaPoker password."
     action-label="Reset password"
     :action-url="actionUrl"
     :app-url="appUrl"
@@ -20,11 +20,12 @@ defineProps<{
     note="This link is time-sensitive. If you did not request a password reset, you can ignore this email."
   >
     <EmailText>
-      We received a request to reset your SupaPoker password. Use the secure button below to set a
-      new one.
+      We received a request to reset your SupaPoker password. Use the button below to choose a new
+      one.
     </EmailText>
     <EmailText tone="muted">
-      Your active rooms and profile will stay as they are after the password is changed.
+      Your organizations, workspaces, and profile will stay as they are after the password is
+      changed.
     </EmailText>
   </EmailLayout>
 </template>

@@ -1,21 +1,24 @@
 <script setup lang="ts">
 definePageMeta({
-    middleware: ["registered-auth"],
+  middleware: ["registered-auth"],
 });
 
-const { user } = useCurrentUser()
+useHead({ title: "Account settings · SupaPoker" });
+
+const { user } = useCurrentUser();
 </script>
 
 <template>
-    <div class="max-w-2xl mx-auto py-10 space-y-8">
-        <div class="flex items-center gap-4">
-            <h1 class="text-3xl font-bold">Account Settings</h1>
-        </div>
+  <div class="mx-auto max-w-2xl space-y-8 py-4 sm:py-8">
+    <header class="space-y-2 border-b border-default pb-6">
+      <h1 class="display text-4xl text-highlighted">Account settings</h1>
+      <p class="text-sm text-muted">
+        Manage your profile details, avatar, and password.
+      </p>
+    </header>
 
-        <!-- Profile Section -->
-        <AccountProfile />
+    <AccountProfile />
 
-        <!-- Password Section -->
-        <AccountPasswordChange v-if="user" />
-    </div>
+    <AccountPasswordChange v-if="user" />
+  </div>
 </template>

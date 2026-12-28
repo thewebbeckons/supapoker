@@ -1,255 +1,221 @@
 <script setup lang="ts">
-const cards = ['0', '1', '2', '3', '5', '8', '13', '?']
+const cards = ["0", "1", "2", "3", "5", "8", "13", "?"];
 
-const players = [
-  { name: 'Sarah', initials: 'SM', color: '#2563eb', voted: true },
-  { name: 'Alex', initials: 'AK', color: '#0d9488', voted: true },
-  { name: 'Jordan', initials: 'JP', color: '#7c3aed', voted: false },
-  { name: 'Casey', initials: 'CT', color: '#ea580c', voted: true }
-]
+const selectedCard = ref("5");
+const isRevealed = ref(false);
+const pokeBurstKey = ref(0);
+
+const teammates = [
+  { name: "Sarah", role: "Facilitator", initials: "SM", vote: "5", voted: true },
+  { name: "Alex", role: "Member", initials: "AK", vote: "5", voted: true },
+  { name: "Jordan", role: "Member", initials: "JP", vote: "8", voted: false },
+];
 
 const stories = [
-  { title: 'Checkout performance', status: 'active' },
-  { title: 'Team invitations', status: 'pending' },
-  { title: 'Billing webhooks', status: 'done' }
-]
+  { ref: "OPS-42", title: "Retry failed billing webhooks with exponential backoff", estimate: null as string | null, active: true },
+  { ref: "OPS-45", title: "Export invoice CSV with tax breakdown", estimate: "2", active: false },
+  { ref: "OPS-48", title: "Rotate webhook signing secret without downtime", estimate: "3", active: false },
+];
 
-const pokeBurstKey = ref(0)
+const votedCount = computed(() => {
+  const teammateVotes = teammates.filter(player => player.voted || isRevealed.value).length;
+  return teammateVotes + 1;
+});
+
+function selectCard(card: string) {
+  selectedCard.value = card;
+}
+
+function toggleReveal() {
+  isRevealed.value = !isRevealed.value;
+}
 
 function pokeTeam() {
-  pokeBurstKey.value += 1
+  pokeBurstKey.value += 1;
 }
 </script>
 
 <template>
-  <div class="preview-window">
-    <RoomBirdBurst :burst-key="pokeBurstKey" />
+  <div class="border border-default bg-muted">
+    <ClientOnly>
+      <RoomBirdBurst :burst-key="pokeBurstKey" />
+    </ClientOnly>
 
-    <div class="window-bar">
-      <div class="window-dots" aria-hidden="true"><i /><i /><i /></div>
-      <div class="window-address">
-        <UIcon name="i-lucide-lock-keyhole" />
-        supapoker.dev/rooms/sprint-24
+    <!-- Header bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-default bg-elevated px-4 py-3 text-xs">
+      <div class="flex items-center gap-2.5">
+        <span class="font-mono text-dimmed">/w/platform/planning</span>
+        <span class="hidden text-dimmed sm:inline" aria-hidden="true">·</span>
+        <span class="hidden text-muted sm:inline">Illustrative poker table</span>
       </div>
-      <div class="window-live"><i /> CONNECTED</div>
+      <div class="flex items-center gap-2 text-muted">
+        <span class="size-1.5 bg-signal-400" aria-hidden="true" />
+        <span class="font-mono text-[11px]">Live sync</span>
+      </div>
     </div>
 
-    <div class="room-shell">
-      <main class="room-main">
-        <header class="room-header">
-          <div>
-            <div class="room-kicker">SPRINT 24</div>
-            <h3>Platform planning</h3>
-            <p>Estimating the next release</p>
+    <div class="grid divide-y divide-default lg:grid-cols-[minmax(0,1fr)_16rem] lg:divide-x lg:divide-y-0">
+      <!-- Main table -->
+      <div class="flex min-w-0 flex-col">
+        <!-- Story header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-default px-5 py-4">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="font-mono text-signal-400">OPS-42</span>
+              <span class="text-dimmed">Backlog item</span>
+            </div>
+            <p class="mt-1 truncate text-sm font-medium text-highlighted sm:text-base">
+              Retry failed billing webhooks with exponential backoff
+            </p>
           </div>
-          <button type="button" tabindex="-1"><UIcon name="i-lucide-square" /> Stop vote</button>
-        </header>
+          <UButton
+            :label="isRevealed ? 'Hide votes' : 'Reveal votes'"
+            :icon="isRevealed ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            @click="toggleReveal"
+          />
+        </div>
 
-        <div class="vote-stage">
-          <div class="current-story">
-            <span>CURRENT STORY</span>
-            <h4>Checkout performance improvements</h4>
-            <div><i /> VOTING OPEN</div>
+        <!-- Voting stage -->
+        <div class="dotted flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
+          <div class="flex items-center gap-2 text-xs text-muted">
+            <span class="size-1.5" :class="isRevealed ? 'bg-success' : 'bg-signal-400'" aria-hidden="true" />
+            <span>{{ isRevealed ? "Votes revealed — ready to save estimate" : "Blind voting open — pick a card" }}</span>
           </div>
 
-          <div class="card-row" aria-label="Planning poker cards">
-            <div
+          <!-- Interactive card deck -->
+          <div
+            class="mt-6 grid w-full max-w-xl grid-cols-4 gap-2 sm:grid-cols-8"
+            role="group"
+            aria-label="Choose an illustrative estimate card"
+          >
+            <button
               v-for="card in cards"
               :key="card"
-              class="poker-card"
-              :class="{ selected: card === '5' }"
+              type="button"
+              :aria-pressed="selectedCard === card"
+              class="poker-card relative flex h-20 flex-col items-center justify-center border font-mono text-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-24"
+              :class="[
+                selectedCard === card
+                  ? '-translate-y-1 border-signal-400 bg-elevated text-signal-400'
+                  : 'border-default bg-default text-toned hover:border-accented hover:text-highlighted',
+              ]"
+              @click="selectCard(card)"
             >
-              <small>{{ card }}</small>
-              <strong>{{ card }}</strong>
-              <small>{{ card }}</small>
-            </div>
+              <span class="absolute top-1.5 left-1.5 text-[10px] leading-none text-dimmed">{{ card }}</span>
+              <span>{{ card }}</span>
+              <span class="absolute right-1.5 bottom-1.5 rotate-180 text-[10px] leading-none text-dimmed">{{ card }}</span>
+            </button>
           </div>
 
-          <div class="selection-note">
-            <UIcon name="i-lucide-mouse-pointer-2" /> You voted <b>5</b>
+          <div class="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted">
+            <span>Your card: <strong class="font-mono font-medium text-signal-400">{{ selectedCard }}</strong></span>
+            <span v-if="isRevealed" class="text-toned">
+              Team spread: <span class="font-mono text-highlighted">5, 5, 8, {{ selectedCard }}</span>
+            </span>
           </div>
         </div>
 
-        <div class="stories-panel">
-          <div class="stories-tabs"><b>ACTIVE STORIES</b><span>COMPLETED</span><span>ALL</span></div>
-          <div class="story-list">
-            <div v-for="story in stories" :key="story.title" :class="`story-${story.status}`">
-              <UIcon
-                :name="story.status === 'done' ? 'i-lucide-circle-check' : story.status === 'active' ? 'i-lucide-play' : 'i-lucide-circle'"
-                class="story-icon"
+        <!-- Backlog queue strip -->
+        <div class="border-t border-default bg-muted">
+          <div class="flex items-center justify-between border-b border-muted px-5 py-2 text-xs text-dimmed">
+            <span>Backlog queue</span>
+            <span class="font-mono">3 items</span>
+          </div>
+          <ul class="divide-y divide-muted text-xs">
+            <li
+              v-for="story in stories"
+              :key="story.ref"
+              class="flex items-center gap-3 px-5 py-2.5"
+              :class="story.active ? 'bg-elevated text-highlighted' : 'text-muted'"
+            >
+              <span class="font-mono" :class="story.active ? 'text-signal-400' : 'text-dimmed'">{{ story.ref }}</span>
+              <span class="truncate">{{ story.title }}</span>
+              <span class="ms-auto shrink-0 font-mono" :class="story.active && isRevealed ? 'text-signal-400' : 'text-dimmed'">
+                {{ story.active ? (isRevealed ? selectedCard : "Voting") : story.estimate }}
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Sidebar: players & poke -->
+      <aside class="flex flex-col justify-between bg-elevated p-4">
+        <div>
+          <div class="flex items-center justify-between border-b border-default pb-3 text-xs">
+            <span class="text-muted">At the table</span>
+            <span class="font-mono text-highlighted">4</span>
+          </div>
+
+          <ul class="mt-3 divide-y divide-muted text-xs">
+            <li class="flex items-center justify-between py-2.5">
+              <div class="flex items-center gap-2.5">
+                <span class="flex size-7 items-center justify-center border border-signal-500 bg-default font-mono text-[11px] text-signal-400">
+                  YO
+                </span>
+                <div>
+                  <p class="font-medium text-highlighted">You</p>
+                  <p class="text-[11px] text-dimmed">Online</p>
+                </div>
+              </div>
+              <span class="font-mono text-xs text-signal-400">{{ selectedCard }}</span>
+            </li>
+
+            <li v-for="player in teammates" :key="player.name" class="flex items-center justify-between py-2.5">
+              <div class="flex items-center gap-2.5">
+                <span class="flex size-7 items-center justify-center border border-default bg-default font-mono text-[11px] text-toned">
+                  {{ player.initials }}
+                </span>
+                <div>
+                  <p class="font-medium text-toned">{{ player.name }}</p>
+                  <p class="text-[11px] text-dimmed">{{ player.role }}</p>
+                </div>
+              </div>
+              <span v-if="isRevealed" class="font-mono text-xs text-highlighted">{{ player.vote }}</span>
+              <span
+                v-else
+                class="size-2"
+                :class="player.voted ? 'bg-signal-400' : 'border border-accented bg-default'"
+                :title="player.voted ? 'Voted' : 'Thinking'"
               />
-              <span>{{ story.title }}</span>
-              <small>{{ story.status }}</small>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mt-6 space-y-3 border-t border-default pt-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-muted">Votes in</span>
+              <span class="font-mono text-highlighted">{{ votedCount }}/4</span>
+            </div>
+            <div class="h-1 w-full bg-default">
+              <div
+                class="h-full bg-signal-500 transition-all"
+                :style="{ width: `${(votedCount / 4) * 100}%` }"
+              />
             </div>
           </div>
-        </div>
-      </main>
 
-      <aside class="room-sidebar">
-        <div class="sidebar-heading"><span>PLAYERS</span><b>4</b></div>
-        <div class="player-list">
-          <div v-for="(player, index) in players" :key="player.name" class="player">
-            <span class="avatar" :style="{ background: player.color }">{{ player.initials }}</span>
-            <div><b>{{ player.name }}</b><small>{{ index === 0 ? 'Facilitator' : 'Online' }}</small></div>
-            <i :class="{ voted: player.voted }" />
-          </div>
+          <UButton
+            label="Poke team"
+            icon="i-lucide-bird"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            block
+            aria-label="Poke the team with a visual bird burst"
+            @click="pokeTeam"
+          />
         </div>
-        <div class="vote-progress">
-          <div><span>VOTE PROGRESS</span><b>3/4</b></div>
-          <div class="progress-track"><i /></div>
-        </div>
-        <button
-          type="button"
-          class="poke-button"
-          aria-label="Poke the team with a bird emoji burst"
-          @click="pokeTeam"
-        >
-          🐦 POKE TEAM
-        </button>
       </aside>
     </div>
   </div>
 </template>
 
 <style scoped>
-.preview-window {
-  width: 100%;
-  color: #d4d4d8;
-  background: #0a0a0c;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 36px 100px rgba(0, 0, 0, 0.55), 0 0 60px rgba(37, 99, 235, 0.06);
-}
-
-.window-bar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 1rem;
-  color: #5c5c65;
-  font-size: 0.62rem;
-  letter-spacing: 0.04em;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0c0c0f;
-}
-
-.window-dots { display: flex; gap: 7px; }
-.window-dots i { width: 7px; height: 7px; background: #303037; border-radius: 999px; }
-.window-address { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 3rem; border: 1px solid #24242a; }
-.window-live { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; color: #71717a; }
-.window-live i { width: 5px; height: 5px; border-radius: 99px; background: #22c55e; box-shadow: 0 0 10px #22c55e; animation: connection-pulse 2s ease-in-out infinite; }
-
-.room-shell { display: grid; grid-template-columns: minmax(0, 1fr) 230px; min-height: 650px; }
-.room-main { display: flex; min-width: 0; flex-direction: column; }
-
-.room-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 98px;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.room-kicker,
-.current-story span,
-.current-story div,
-.sidebar-heading,
-.vote-progress span,
-.stories-tabs,
-.story-list small {
-  font-size: .58rem;
-  letter-spacing: .14em;
-}
-
-.room-kicker { color: #3b82f6; }
-.room-header h3 { margin-top: .25rem; color: #f4f4f5; font-size: 1rem; font-weight: 600; }
-.room-header p { margin-top: .18rem; color: #686871; font-size: .68rem; }
-.room-header button { display: flex; align-items: center; gap: .45rem; padding: .55rem .75rem; color: #fca5a5; font-size: .62rem; border: 1px solid rgba(239, 68, 68, .32); background: rgba(239, 68, 68, .07); }
-
-.vote-stage { display: grid; flex: 1; align-content: center; justify-items: center; min-height: 390px; padding: 2.5rem 1rem; background: radial-gradient(circle at center, rgba(37, 99, 235, .06), transparent 45%); }
-.current-story { text-align: center; }
-.current-story span { color: #60606a; }
-.current-story h4 { margin-top: .55rem; color: #f4f4f5; font-size: 1rem; font-weight: 500; }
-.current-story div { display: inline-flex; align-items: center; gap: .45rem; margin-top: .65rem; color: #60a5fa; letter-spacing: .08em; }
-.current-story div i { width: 5px; height: 5px; border-radius: 99px; background: #3b82f6; }
-
-.card-row { display: grid; grid-template-columns: repeat(8, minmax(44px, 64px)); gap: clamp(.35rem, 1vw, .75rem); margin-top: 2.2rem; }
-.poker-card { position: relative; display: flex; height: 88px; align-items: center; justify-content: center; color: #7a7a84; border: 1px solid #29292f; background: #101014; transition: border-color 180ms ease, transform 180ms ease; }
-.poker-card small { position: absolute; font-size: .5rem; }
-.poker-card small:first-child { top: 6px; left: 7px; }
-.poker-card small:last-child { right: 7px; bottom: 6px; transform: rotate(180deg); }
-.poker-card strong { font-size: 1.45rem; font-weight: 450; }
-.poker-card.selected { z-index: 1; color: #93c5fd; border-color: #3b82f6; background: #0d1930; box-shadow: 0 0 0 1px rgba(59,130,246,.16), 0 12px 28px rgba(0,0,0,.42); animation: selected-card 4s ease-in-out infinite; }
-.selection-note { display: flex; align-items: center; gap: .45rem; margin-top: 1.6rem; color: #5f5f69; font-size: .62rem; }
-.selection-note b { color: #93c5fd; }
-
-.stories-panel { border-top: 1px solid rgba(255,255,255,.08); }
-.stories-tabs { display: flex; gap: 1.5rem; min-height: 37px; align-items: center; padding: 0 1.25rem; color: #4e4e57; border-bottom: 1px solid rgba(255,255,255,.07); }
-.stories-tabs b { align-self: stretch; display: flex; align-items: center; color: #a1a1aa; border-bottom: 1px solid #3b82f6; }
-.story-list > div { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; min-height: 38px; padding: 0 1.25rem; color: #797983; font-size: .66rem; border-bottom: 1px solid rgba(255,255,255,.045); }
-.story-list > div:last-child { border-bottom: 0; }
-.story-icon { width: 12px; height: 12px; color: #4b4b55; }
-.story-list small { color: #45454d; }
-.story-list .story-active { color: #d4d4d8; background: rgba(37,99,235,.05); box-shadow: inset 2px 0 #2563eb; }
-.story-list .story-active .story-icon, .story-list .story-active small { color: #3b82f6; }
-
-.room-sidebar { display: flex; flex-direction: column; padding: 1.35rem 1rem; border-left: 1px solid rgba(255,255,255,.09); background: #0c0c0f; }
-.sidebar-heading { display: flex; align-items: center; justify-content: space-between; color: #666670; }
-.sidebar-heading b { display: grid; width: 20px; height: 20px; place-items: center; color: #a1a1aa; border: 1px solid #29292f; font-weight: 500; }
-.player-list { display: grid; gap: .45rem; margin-top: 1.25rem; }
-.player { display: grid; grid-template-columns: 32px 1fr 8px; gap: .65rem; align-items: center; padding: .6rem; border: 1px solid transparent; }
-.player:hover { border-color: #25252b; background: #101014; }
-.avatar { display: grid; width: 30px; height: 30px; place-items: center; color: white; font-size: .55rem; }
-.player b, .player small { display: block; }
-.player b { color: #c7c7ce; font-size: .65rem; font-weight: 500; }
-.player small { margin-top: .15rem; color: #4d4d56; font-size: .52rem; }
-.player > i { width: 6px; height: 6px; border-radius: 99px; background: #303038; }
-.player > i.voted { background: #2563eb; box-shadow: 0 0 9px rgba(37,99,235,.8); animation: vote-pulse 3.4s ease-in-out infinite; }
-.player:nth-child(2) > i { animation-delay: .7s; }
-.player:nth-child(4) > i { animation-delay: 1.35s; }
-.vote-progress { margin-top: auto; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,.07); }
-.vote-progress > div:first-child { display: flex; justify-content: space-between; color: #5c5c65; }
-.vote-progress b { color: #a1a1aa; font-size: .62rem; font-weight: 500; }
-.progress-track { height: 2px; margin-top: .7rem; background: #202026; overflow: hidden; }
-.progress-track i { display: block; width: 75%; height: 100%; background: #2563eb; box-shadow: 0 0 10px #2563eb; animation: progress-glow 3s ease-in-out infinite; }
-.poke-button { margin-top: 1rem; padding: .65rem; color: #8b8b95; font-size: .56rem; letter-spacing: .1em; border: 1px solid #28282e; transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease, transform 120ms ease; cursor: pointer; }
-.poke-button:hover { color: #d4d4d8; border-color: #3b82f6; background: rgba(37, 99, 235, .08); }
-.poke-button:focus-visible { outline: 1px solid #60a5fa; outline-offset: 3px; }
-.poke-button:active { transform: translateY(1px); }
-
-@keyframes selected-card { 0%, 100% { transform: translateY(-5px); } 50% { transform: translateY(-9px); } }
-@keyframes vote-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
-@keyframes connection-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
-@keyframes progress-glow { 0%, 100% { filter: brightness(.8); } 50% { filter: brightness(1.5); } }
-
-@media (max-width: 900px) {
-  .room-shell { grid-template-columns: minmax(0, 1fr) 180px; min-height: 570px; }
-  .card-row { grid-template-columns: repeat(4, 50px); }
-  .poker-card { height: 68px; }
-  .vote-stage { min-height: 345px; }
-}
-
-@media (max-width: 640px) {
-  .window-bar { grid-template-columns: 1fr auto; }
-  .window-address { display: none; }
-  .room-shell { display: block; min-height: auto; }
-  .room-sidebar { display: none; }
-  .room-header { min-height: 82px; padding: 1rem; }
-  .room-header button { display: none; }
-  .vote-stage { min-height: 355px; padding-inline: .5rem; }
-  .card-row { gap: .4rem; }
-  .poker-card { width: 48px; }
-  .stories-tabs { gap: .8rem; padding-inline: 1rem; font-size: .48rem; }
-}
-
-@media (max-width: 430px) {
-  .card-row { grid-template-columns: repeat(4, 42px); }
-  .poker-card { width: 42px; height: 62px; }
-  .current-story h4 { max-width: 260px; font-size: .85rem; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .window-live i, .poker-card.selected, .player > i.voted, .progress-track i { animation: none; }
+.poker-card {
+  transition: transform 180ms var(--ease-signal), border-color 180ms var(--ease-signal), color 180ms var(--ease-signal);
 }
 </style>

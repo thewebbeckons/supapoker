@@ -89,24 +89,30 @@ async function uploadAvatar(event: Event) {
 </script>
 
 <template>
-  <div class="relative">
+  <div class="relative inline-flex">
     <button
       type="button"
-      class="relative group block rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      class="group relative block border border-default bg-default p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       :class="busy ? 'cursor-wait' : 'cursor-pointer'"
       :aria-label="busy ? 'Processing avatar' : 'Upload avatar'"
       :aria-busy="busy"
       :disabled="busy"
       @click="openFileInput"
     >
-      <UAvatar :src="displayedAvatar || undefined" :alt="name" size="3xl" class="group-hover:opacity-75 transition-opacity" />
+      <UAvatar :src="displayedAvatar || undefined" :alt="name" size="3xl" class="transition-opacity group-hover:opacity-75" />
 
-      <div v-if="!busy" class="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
-        <UIcon name="i-lucide-upload" class="w-6 h-6 text-white" />
+      <div
+        v-if="!busy"
+        class="absolute inset-0 flex items-center justify-center bg-default/75 opacity-0 transition-opacity group-hover:opacity-100"
+      >
+        <UIcon name="i-lucide-upload" class="size-5 text-highlighted" aria-hidden="true" />
       </div>
 
-      <div v-if="busy" class="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full">
-        <UIcon name="i-lucide-loader-2" class="w-6 h-6 text-white animate-spin" />
+      <div
+        v-if="busy"
+        class="absolute inset-0 flex items-center justify-center bg-default/75"
+      >
+        <UIcon name="i-lucide-loader-2" class="size-5 animate-spin text-highlighted" aria-hidden="true" />
       </div>
     </button>
 

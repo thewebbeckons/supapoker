@@ -6,6 +6,8 @@ definePageMeta({
   layout: "auth",
 });
 
+useHead({ title: "Reset password · SupaPoker" });
+
 const toast = useToast();
 const route = useRoute();
 
@@ -52,29 +54,37 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 w-full">
-    <div class="flex flex-col gap-2 mb-4 text-center">
-      <h1 class="text-2xl font-bold">Reset Password</h1>
-      <p class="text-neutral-400">
+  <div class="flex w-full flex-col gap-5">
+    <div class="space-y-2">
+      <h1 class="display text-3xl text-highlighted">Reset password</h1>
+      <p class="text-sm leading-relaxed text-muted">
         {{ isLinkInvalid ? "This reset link is invalid or has expired." : "Enter your new password." }}
       </p>
     </div>
 
-    <div v-if="isLinkInvalid" class="flex flex-col gap-3">
-      <UButton to="/forgot-password" block color="primary" label="Send a new reset link" />
-      <UButton to="/login" block color="neutral" variant="ghost" label="Back to sign in" />
+    <div v-if="isLinkInvalid" class="flex flex-col gap-2">
+      <UButton to="/forgot-password" size="lg" block color="primary" label="Send a new reset link" />
+      <UButton to="/login" size="lg" block color="neutral" variant="outline" label="Back to log in" />
     </div>
 
     <UForm v-else v-slot="{ loading }" :schema="schema" :state="state" class="flex flex-col gap-4" @submit="onSubmit">
-      <UFormField label="New Password" name="password" required>
+      <UFormField label="New password" name="password" required>
         <UInput v-model="state.password" size="lg" type="password" placeholder="Enter your new password" icon="i-lucide-lock" class="w-full" />
 
-        <div class="mt-4 p-4 border border-neutral-200 dark:border-neutral-800 rounded-lg bg-neutral-50 dark:bg-neutral-900/50 space-y-3">
-          <p class="text-sm font-medium text-neutral-900 dark:text-white">Password Strength</p>
+        <div class="mt-3 space-y-2.5 border border-default bg-elevated p-3.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-toned">Password strength</span>
+            <span class="font-mono text-dimmed">{{ strengthScore }}/5</span>
+          </div>
           <UProgress :model-value="strengthScore" :max="5" :color="strengthColor" size="xs" />
-          <div class="grid grid-cols-2 gap-1 text-xs">
-            <div v-for="(req, index) in passwordStrength" :key="index" class="flex items-center gap-1" :class="req.met ? 'text-green-500' : 'text-neutral-500'">
-              <UIcon :name="req.met ? 'i-lucide-check' : 'i-lucide-circle'" class="w-3 h-3" />
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div
+              v-for="(req, index) in passwordStrength"
+              :key="index"
+              class="flex items-center gap-1.5"
+              :class="req.met ? 'text-success' : 'text-dimmed'"
+            >
+              <UIcon :name="req.met ? 'i-lucide-check' : 'i-lucide-circle'" class="size-3 shrink-0" aria-hidden="true" />
               <span>{{ req.label }}</span>
             </div>
           </div>
@@ -83,8 +93,9 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
 
       <UButton
         type="submit"
+        size="lg"
         block
-        :label="loading ? 'Locking it down…' : 'Update Password'"
+        :label="loading ? 'Updating password…' : 'Update password'"
         :loading="loading"
         color="primary"
       />

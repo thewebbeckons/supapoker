@@ -6,6 +6,8 @@ definePageMeta({
   layout: "auth",
 });
 
+useHead({ title: "Forgot password · SupaPoker" });
+
 const toast = useToast();
 const appOrigin = useRequestURL().origin;
 const authForm = useTemplateRef("authForm");
@@ -37,7 +39,7 @@ type Schema = z.output<typeof schema>;
 const loading = ref(false);
 
 const submit = computed(() => ({
-  label: loading.value ? "Off to your inbox…" : "Continue",
+  label: loading.value ? "Sending instructions…" : "Continue",
   disabled: !turnstileSolved.value,
 }));
 
@@ -88,18 +90,26 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-5">
     <UAuthForm
       ref="authForm"
-      title="Forgot Password"
       description="Enter your email to receive password reset instructions."
-      icon="i-lucide-lock"
       :fields="fields"
       :schema="schema"
       :loading="loading"
       :submit="submit"
+      :ui="{
+        root: 'space-y-5',
+        header: 'text-left',
+        description: 'mt-1.5 text-sm text-muted',
+        form: 'space-y-4',
+      }"
       @submit="onSubmit"
     >
+      <template #title>
+        <h1 class="display text-3xl text-highlighted">Forgot password</h1>
+      </template>
+
       <template #validation>
         <ClientOnly>
           <TurnstileWidget
@@ -111,13 +121,15 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
             @error="turnstileFailed = true"
           />
         </ClientOnly>
-        <p v-if="turnstileFailed" class="text-xs text-error-400">
+        <p v-if="turnstileFailed" class="text-xs text-error">
           The security check could not load. Please refresh and try again.
         </p>
       </template>
     </UAuthForm>
-    <div class="text-center text-sm text-neutral-400">
-      Remember your password? <NuxtLink to="/login" class="text-primary hover:underline">Log in</NuxtLink>
-    </div>
+
+    <p class="text-center text-sm text-muted">
+      Remember your password?
+      <NuxtLink to="/login" class="text-signal-400 hover:underline">Log in</NuxtLink>
+    </p>
   </div>
 </template>
