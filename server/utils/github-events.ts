@@ -3,10 +3,10 @@ import { db, schema } from "hub:db";
 import { z } from "zod";
 import { parseItemNumbers, type PullRequestState } from "#shared/utils/planning";
 import type { WorkspaceRow } from "./workspace";
-import { githubTransition, overallReview } from "./github-rules";
+import { githubTransition, overallReview, checkPriority, suiteState } from "./github-rules";
 
-const { pullRequests: prs, pullRequestReviews: reviews, pullRequestWorkItems: links, workItems, projects } = schema;
-const repo = z.object({ full_name: z.string().regex(/^[\w.-]+\/[\w.-]+$/).toLowerCase() });
+const { pullRequests: prs, pullRequestChecks: checks, pullRequestReviews: reviews, pullRequestWorkItems: links, workItems, projects } = schema;
+const repoSchema = z.object({ full_name: z.string().regex(/^[\w.-]+\/[\w.-]+$/).toLowerCase() });
 const sha = z.string().regex(/^[a-f0-9]{40,64}$/i);
 const user = z.object({ login: z.string().min(1).max(128) });
 const date = z.iso.datetime().transform(s => new Date(s));
@@ -24,21 +24,41 @@ const review = z.object({
   state: z.string().toLowerCase().pipe(z.enum(["approved", "changes_requested", "commented", "dismissed"])),
 });
 const suite = z.object({
-  head_sha: sha, conclusion: z.string().nullable(),
+  id: z.int().positive(), updated_at: date, head_sha: sha,
+  status: z.string().min(1), conclusion: z.string().nullable(), latest_check_runs_count: count.optional(),
 });
-const envelope = z.object({ repository: repo, pull_request: pull });
+// Evaluate inside the write so simultaneous deliveries cannot publish a stale aggregate.
+function currentChecks(workspaceId: string, repo: string, head: string) {
+  const priorities = checkPriority.map((state, rank) => sql`when ${state} then ${rank}`);
+  return sql`coalesce((select state from pull_request_checks
+    where workspace_id = ${workspaceId} and repo_full_name = ${repo} and head_sha = ${head}
+    order by case state ${sql.join(priorities, sql.raw(" "))} end limit 1), 'none')`;
+}
+
+const envelope = z.object({ repository: repoSchema, pull_request: pull });
 const invalid = () => createError({ statusCode: 400, message: "Invalid GitHub event." });
 
 export async function processGithub(workspace: WorkspaceRow, kind: string, payload: unknown, deliveryId: string, resume: boolean) {
   const scope = eq(prs.workspaceId, workspace.id);
   if (kind === "check_suite") {
-    const parsed = z.object({ repository: repo, check_suite: suite }).safeParse(payload);
+    const parsed = z.object({ repository: repoSchema, check_suite: suite }).safeParse(payload);
     if (!parsed.success) throw invalid();
     const { repository, check_suite: check } = parsed.data;
-    const checksState = !check.conclusion ? "pending"
-      : ["success", "neutral", "skipped"].includes(check.conclusion) ? "success" : "failure";
-    await db.update(prs).set({ checksState, updatedAt: new Date() }).where(and(scope,
-      eq(prs.repoFullName, repository.full_name), eq(prs.headSha, check.head_sha)));
+    const repo = repository.full_name;
+    const values = {
+      state: suiteState(check.status, check.conclusion, check.latest_check_runs_count),
+      githubUpdatedAt: check.updated_at,
+    };
+    await db.batch([
+      db.insert(checks).values({ workspaceId: workspace.id, repoFullName: repo,
+        headSha: check.head_sha, suiteId: String(check.id), ...values })
+        .onConflictDoUpdate({
+          target: [checks.workspaceId, checks.repoFullName, checks.headSha, checks.suiteId],
+          set: values, setWhere: lte(checks.githubUpdatedAt, check.updated_at),
+        }),
+      db.update(prs).set({ checksState: currentChecks(workspace.id, repo, check.head_sha), updatedAt: new Date() })
+        .where(and(scope, eq(prs.repoFullName, repo), eq(prs.headSha, check.head_sha))),
+    ]);
     return;
   }
   if (kind !== "pull_request" && kind !== "pull_request_review") return;
@@ -60,13 +80,13 @@ export async function processGithub(workspace: WorkspaceRow, kind: string, paylo
       headBranch: pr.head.ref, headSha: pr.head.sha, state, additions: pr.additions ?? old?.additions ?? 0,
       deletions: pr.deletions ?? old?.deletions ?? 0, openedAt: pr.created_at, mergedAt: pr.merged_at ?? null,
       githubUpdatedAt: pr.updated_at, updatedAt: new Date(),
-      checksState: sql`case when head_sha = ${pr.head.sha} then checks_state else 'none' end`,
+      checksState: currentChecks(workspace.id, repoFullName, pr.head.sha),
     };
     const numbers = parseItemNumbers(workspace.itemPrefix, [pr.head.ref, pr.title, pr.body].join("\n"));
     // Keep the snapshot and links atomic. json_each uses one binding even for a long list.
     const saved = old
       ? db.update(prs).set(fields).where(and(match, lte(prs.githubUpdatedAt, pr.updated_at))).returning()
-      : db.insert(prs).values({ id, workspaceId: workspace.id, repoFullName, number: pr.number, ...fields, checksState: "none" }).returning();
+      : db.insert(prs).values({ id, workspaceId: workspace.id, repoFullName, number: pr.number, ...fields }).returning();
     const current = sql`exists (select 1 from pull_requests where id = ${id} and github_updated_at = ${Math.floor(+pr.updated_at / 1000)})`;
     const transition = resume || old?.state !== state;
     const [rows] = await db.batch([

@@ -1,4 +1,4 @@
-import type { PullRequestState, ReviewState, WorkItemStatus } from "../../shared/utils/planning.ts";
+import type { ChecksState, PullRequestState, ReviewState, WorkItemStatus } from "../../shared/utils/planning.ts";
 
 export async function verifyGithub(secret: string | null, body: Uint8Array<ArrayBuffer>, header = "") {
   const valid = /^sha256=[a-f0-9]{64}$/.test(header);
@@ -22,4 +22,17 @@ export function githubTransition(status: WorkItemStatus, previous: PullRequestSt
   if (current === "open" && (status === "todo" || status === "in_progress")) return "in_review";
   if (status !== "in_review" || !linked.length || linked.some(s => s === "open" || s === "draft")) return;
   return linked.includes("merged") ? "done" : "in_progress";
+}
+
+export const checkPriority = ["failure", "pending", "success", "none"] as const satisfies readonly ChecksState[];
+
+export function overallChecks(states: ChecksState[]): ChecksState {
+  return checkPriority.find(state => states.includes(state)) ?? "none";
+}
+
+export function suiteState(status: string, conclusion: string | null, runs?: number): ChecksState {
+  // GitHub creates placeholder suites for installed apps that may never start.
+  if (status === "queued" && !runs && !conclusion) return "none";
+  if (!conclusion) return "pending";
+  return ["success", "neutral", "skipped"].includes(conclusion) ? "success" : "failure";
 }

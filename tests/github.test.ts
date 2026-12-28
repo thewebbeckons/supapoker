@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { verifyGithub, overallReview, githubTransition } from "../server/utils/github-rules.ts";
+import { overallChecks, suiteState, verifyGithub, overallReview, githubTransition } from "../server/utils/github-rules.ts";
 
 test("signature covers exact UTF-8 bytes and requires a configured secret", async () => {
   const body = new TextEncoder().encode('{"name":"é"}\n');
@@ -28,4 +28,19 @@ test("only PR transitions move eligible items", () => {
   assert.equal(githubTransition("in_review", "open", "merged", ["draft", "merged"]), undefined);
   assert.equal(githubTransition("in_review", "open", "closed", ["closed", "merged"]), "done");
   assert.equal(githubTransition("in_review", "open", "closed", ["closed"]), "in_progress");
+});
+
+test("independent suites combine in priority order regardless of arrival order", () => {
+  assert.equal(overallChecks([]), "none");
+  assert.equal(overallChecks(["none", "success"]), "success");
+  assert.equal(overallChecks(["pending", "success"]), "pending");
+  assert.equal(overallChecks(["failure", "success", "pending"]), "failure");
+  assert.equal(overallChecks(["success", "failure"]), "failure");
+});
+
+test("empty queued suites do not keep checks running", () => {
+  assert.equal(suiteState("queued", null, 0), "none");
+  assert.equal(suiteState("queued", null, 2), "pending");
+  assert.equal(suiteState("in_progress", null, 0), "pending");
+  assert.equal(suiteState("completed", "timed_out"), "failure");
 });
