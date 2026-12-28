@@ -16,6 +16,51 @@ CREATE TABLE `github_deliveries` (
 	FOREIGN KEY (`workspace_id`) REFERENCES `workspaces`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE TABLE `organization_invites` (
+	`id` text PRIMARY KEY NOT NULL,
+	`organization_id` text NOT NULL,
+	`email` text NOT NULL,
+	`role` text DEFAULT 'member' NOT NULL,
+	`workspaces` text DEFAULT '[]' NOT NULL,
+	`invited_by_user_id` text,
+	`expires_at` integer NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`invited_by_user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `organization_invites_email_idx` ON `organization_invites` (`organization_id`,`email`);--> statement-breakpoint
+CREATE INDEX `organization_invites_lookup_idx` ON `organization_invites` (`email`);--> statement-breakpoint
+CREATE TABLE `organization_members` (
+	`organization_id` text NOT NULL,
+	`user_id` text NOT NULL,
+	`role` text DEFAULT 'member' NOT NULL,
+	`joined_at` integer NOT NULL,
+	PRIMARY KEY(`organization_id`, `user_id`),
+	FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `organization_members_user_idx` ON `organization_members` (`user_id`);--> statement-breakpoint
+CREATE TABLE `organizations` (
+	`id` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`slug` text NOT NULL,
+	`created_by_user_id` text,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`created_by_user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `organizations_slug_idx` ON `organizations` (`slug`);--> statement-breakpoint
+CREATE TABLE `poker_tables` (
+	`workspace_id` text PRIMARY KEY NOT NULL,
+	`card_deck_id` text DEFAULT 'modified-fibonacci' NOT NULL,
+	`card_values` text NOT NULL,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`workspace_id`) REFERENCES `workspaces`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
 CREATE TABLE `project_updates` (
 	`id` text PRIMARY KEY NOT NULL,
 	`project_id` text NOT NULL,
@@ -52,6 +97,17 @@ CREATE TABLE `projects` (
 --> statement-breakpoint
 CREATE INDEX `projects_workspace_idx` ON `projects` (`workspace_id`);--> statement-breakpoint
 CREATE INDEX `projects_repo_idx` ON `projects` (`workspace_id`,`repo_full_name`);--> statement-breakpoint
+CREATE TABLE `pull_request_checks` (
+	`workspace_id` text NOT NULL,
+	`repo_full_name` text NOT NULL,
+	`head_sha` text NOT NULL,
+	`suite_id` text NOT NULL,
+	`state` text NOT NULL,
+	`github_updated_at` integer NOT NULL,
+	PRIMARY KEY(`workspace_id`, `repo_full_name`, `head_sha`, `suite_id`),
+	FOREIGN KEY (`workspace_id`) REFERENCES `workspaces`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
 CREATE TABLE `pull_request_reviews` (
 	`pull_request_id` text NOT NULL,
 	`reviewer_login` text NOT NULL,
@@ -168,7 +224,6 @@ CREATE TABLE `work_items` (
 	`assignee_user_id` text,
 	`estimate` real,
 	`decline_reason` text,
-	`poker_room_id` text,
 	`poker_story_id` text,
 	`triaged_at` integer,
 	`started_at` integer,
@@ -179,29 +234,14 @@ CREATE TABLE `work_items` (
 	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`sprint_id`) REFERENCES `sprints`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`requester_user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`assignee_user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`poker_room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE set null
+	FOREIGN KEY (`assignee_user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `work_items_number_idx` ON `work_items` (`workspace_id`,`number`);--> statement-breakpoint
 CREATE INDEX `work_items_status_idx` ON `work_items` (`workspace_id`,`status`,`sort_order`);--> statement-breakpoint
 CREATE INDEX `work_items_project_idx` ON `work_items` (`project_id`);--> statement-breakpoint
 CREATE INDEX `work_items_sprint_idx` ON `work_items` (`sprint_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `work_items_poker_story_idx` ON `work_items` (`poker_room_id`,`poker_story_id`);--> statement-breakpoint
-CREATE TABLE `workspace_invites` (
-	`id` text PRIMARY KEY NOT NULL,
-	`workspace_id` text NOT NULL,
-	`token_hash` text NOT NULL,
-	`role` text DEFAULT 'member' NOT NULL,
-	`created_by_user_id` text,
-	`expires_at` integer NOT NULL,
-	`created_at` integer NOT NULL,
-	FOREIGN KEY (`workspace_id`) REFERENCES `workspaces`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`created_by_user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `workspace_invites_token_idx` ON `workspace_invites` (`token_hash`);--> statement-breakpoint
-CREATE INDEX `workspace_invites_workspace_idx` ON `workspace_invites` (`workspace_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `work_items_poker_story_idx` ON `work_items` (`workspace_id`,`poker_story_id`);--> statement-breakpoint
 CREATE TABLE `workspace_members` (
 	`workspace_id` text NOT NULL,
 	`user_id` text NOT NULL,
@@ -215,6 +255,7 @@ CREATE TABLE `workspace_members` (
 CREATE INDEX `workspace_members_user_idx` ON `workspace_members` (`user_id`);--> statement-breakpoint
 CREATE TABLE `workspaces` (
 	`id` text PRIMARY KEY NOT NULL,
+	`organization_id` text NOT NULL,
 	`name` text NOT NULL,
 	`slug` text NOT NULL,
 	`item_prefix` text NOT NULL,
@@ -223,7 +264,9 @@ CREATE TABLE `workspaces` (
 	`created_by_user_id` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`created_by_user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `workspaces_slug_idx` ON `workspaces` (`slug`);
+CREATE UNIQUE INDEX `workspaces_slug_idx` ON `workspaces` (`slug`);--> statement-breakpoint
+CREATE INDEX `workspaces_organization_idx` ON `workspaces` (`organization_id`);

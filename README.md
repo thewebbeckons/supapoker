@@ -1,16 +1,17 @@
 # Supapoker
 
-A real-time Planning Poker application built with Nuxt 4, Cloudflare, NuxtHub, Better Auth, and Nuxt UI.
+Project planning from request to merged code, with real-time planning poker in the middle. Built with Nuxt 4, Cloudflare, NuxtHub, Better Auth, and Nuxt UI.
 
 ## Features
 
-- User authentication with Better Auth email/password and GitHub OAuth.
-- Room management for planning sessions.
-- Real-time room presence and voting powered by Cloudflare Durable Objects.
-- D1-backed rooms, profiles, story history, and vote snapshots through NuxtHub.
-- Avatar uploads stored in R2 through NuxtHub blob.
-- Transactional email through Resend.
-- Workspaces that carry work from request to triage, backlog, poker, sprint board, and code review. See [docs/planning-platform.md](docs/planning-platform.md).
+- Accounts with email and password or GitHub, through Better Auth.
+- Organizations that hold people and workspaces.
+- Workspaces that carry work from request to triage, backlog, planning poker, sprint board, and code review.
+- Real-time poker voting on Cloudflare Durable Objects.
+- Time tracking against projects and assets, and a dashboard each person can customize.
+- D1 for durable data, R2 for avatars, Resend for email.
+
+See [docs/planning-platform.md](docs/planning-platform.md) for the model and conventions.
 
 ## Setup
 

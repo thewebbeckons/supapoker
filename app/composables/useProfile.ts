@@ -9,11 +9,11 @@ export interface UserProfile {
 
 export function useProfile() {
   const { user } = useCurrentUser();
-  const profileKey = computed(() => `current-user-profile:${user.value?.id ?? "anonymous"}`);
+  const profileKey = computed(() => `current-user-profile:${user.value?.id ?? "signed-out"}`);
   const fetchProfile = import.meta.server ? useRequestFetch() : $fetch;
 
   return useAsyncData(profileKey, async () => {
-    if (!user.value || user.value.isAnonymous) return null;
+    if (!user.value) return null;
 
     return await fetchProfile<UserProfile>("/api/profile");
   }, {

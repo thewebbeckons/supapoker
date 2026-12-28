@@ -139,10 +139,12 @@ export default defineNuxtConfig({
     entry: "./cloudflare-entry.ts",
   },
   routeRules: {
-    // Disable SSR for rooms to avoid hydration mismatches with real-time features
-    "/rooms/**": { ssr: false },
     // The signed-in app is private and interactive; nothing to index or stream.
     "/w/**": { ssr: false },
+    "/o/**": { ssr: false },
+    // Standalone rooms were replaced by each workspace's poker table.
+    "/rooms": { redirect: "/w" },
+    "/rooms/**": { redirect: "/w" },
   },
   app: {
     head: {

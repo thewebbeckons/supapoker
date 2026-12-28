@@ -9,7 +9,6 @@ definePageMeta({
 const route = useRoute();
 const toast = useToast();
 const submittedEmail = ref("");
-const { user } = useCurrentUser();
 const posthog = usePostHog();
 const { pending: githubPending, signInWithGithub } = useGithubSignIn("signup");
 const {
@@ -25,10 +24,10 @@ const {
 function getPostAuthPath() {
   const redirectTo = route.query.redirectTo;
   if (typeof redirectTo !== "string" || !redirectTo.startsWith("/") || redirectTo.startsWith("//")) {
-    return "/rooms";
+    return HOME_PATH;
   }
   if (redirectTo === "/login" || redirectTo === "/confirm") {
-    return "/rooms";
+    return HOME_PATH;
   }
   return redirectTo;
 }
@@ -46,12 +45,6 @@ const state = reactive<Schema>({
   email: "",
   password: "",
 });
-
-watch(user, (currentUser) => {
-  if (!state.name && currentUser?.isAnonymous && currentUser.name !== "Guest") {
-    state.name = currentUser.name;
-  }
-}, { immediate: true });
 
 const { passwordStrength, strengthScore, strengthColor } = usePasswordStrength(toRef(state, "password"));
 

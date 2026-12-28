@@ -5,7 +5,7 @@
 //   BETTER_AUTH_SECRET=... node scripts/dev-session.mjs [name] [workspace-slug] [role]
 //
 // Start `pnpm dev` once first so the database exists. With a workspace slug,
-// the user also joins that workspace.
+// the user also joins its organization and that workspace.
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -35,8 +35,10 @@ db.prepare("insert into session (id, expiresAt, token, createdAt, updatedAt, use
   .run(randomUUID(), now + 7 * 86400, token, now, now, userId);
 
 if (workspaceSlug) {
-  const workspace = db.prepare("select id from workspaces where slug = ?").get(workspaceSlug);
+  const workspace = db.prepare("select id, organization_id from workspaces where slug = ?").get(workspaceSlug);
   if (!workspace) throw new Error(`No workspace with slug ${workspaceSlug}.`);
+  db.prepare("insert or ignore into organization_members (organization_id, user_id, role, joined_at) values (?, ?, 'member', ?)")
+    .run(workspace.organization_id, userId, now);
   db.prepare("insert or replace into workspace_members (workspace_id, user_id, role, joined_at) values (?, ?, ?, ?)")
     .run(workspace.id, userId, role, now);
 }

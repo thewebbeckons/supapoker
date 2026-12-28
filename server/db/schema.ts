@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { DashboardConfig, ProjectLink } from "../../shared/types/planning";
+import { CARD_DECK_IDS } from "../../app/utils/card-decks";
+import type { DashboardConfig, InviteWorkspace, ProjectLink } from "../../shared/types/planning";
 import {
   CHECKS_STATES,
+  ORGANIZATION_ROLES,
   PROJECT_HEALTHS,
   PROJECT_KINDS,
   PROJECT_STATUSES,
@@ -111,6 +113,11 @@ export const profiles = sqliteTable("profiles", {
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
 });
 
+/**
+ * Standalone rooms from before workspaces, along with `roomParticipants` and
+ * `guestRoomOwnerships`. Nothing creates these now; they're kept so existing
+ * data survives until someone decides to drop it.
+ */
 export const rooms = sqliteTable("rooms", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -152,17 +159,72 @@ export const guestRoomOwnerships = sqliteTable(
 /* -------------------------------------------------------------------------- */
 /* Planning platform                                                          */
 /*                                                                            */
-/* Everything below is scoped to a workspace. Enum values come from           */
-/* `shared/utils/planning.ts` so the client, server, and database agree.      */
+/* Organizations hold people and workspaces; workspaces hold the work. Enum   */
+/* values come from `shared/utils/planning.ts` so the client, server, and     */
+/* database agree.                                                            */
 /* -------------------------------------------------------------------------- */
 
 const createdAt = () => integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date());
 const updatedAt = () => integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date());
 
+export const organizations = sqliteTable(
+  "organizations",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  table => ({
+    slugIdx: uniqueIndex("organizations_slug_idx").on(table.slug),
+  }),
+);
+
+export const organizationMembers = sqliteTable(
+  "organization_members",
+  {
+    organizationId: text("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ORGANIZATION_ROLES }).notNull().default("member"),
+    joinedAt: integer("joined_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  },
+  table => ({
+    pk: primaryKey({ columns: [table.organizationId, table.userId] }),
+    userIdx: index("organization_members_user_idx").on(table.userId),
+  }),
+);
+
+/**
+ * People added by email who haven't joined yet. There is no invite token: the
+ * person signs in with that verified address and accepts from inside the app.
+ */
+export const organizationInvites = sqliteTable(
+  "organization_invites",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    /** Lowercase. */
+    email: text("email").notNull(),
+    role: text("role", { enum: ORGANIZATION_ROLES }).notNull().default("member"),
+    /** Workspaces they join on accepting, with their role in each. */
+    workspaces: text("workspaces", { mode: "json" }).$type<InviteWorkspace[]>().notNull().default(sql`'[]'`),
+    invitedByUserId: text("invited_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+    createdAt: createdAt(),
+  },
+  table => ({
+    emailIdx: uniqueIndex("organization_invites_email_idx").on(table.organizationId, table.email),
+    lookupIdx: index("organization_invites_lookup_idx").on(table.email),
+  }),
+);
+
 export const workspaces = sqliteTable(
   "workspaces",
   {
     id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     /** Prefix for work item references, e.g. `OPS` in `OPS-42`. */
@@ -177,9 +239,22 @@ export const workspaces = sqliteTable(
   },
   table => ({
     slugIdx: uniqueIndex("workspaces_slug_idx").on(table.slug),
+    organizationIdx: index("workspaces_organization_idx").on(table.organizationId),
   }),
 );
 
+/**
+ * Deck settings for a workspace's one planning poker table. The live session
+ * is the `RoomSession` Durable Object named after the workspace id.
+ */
+export const pokerTables = sqliteTable("poker_tables", {
+  workspaceId: text("workspace_id").primaryKey().references(() => workspaces.id, { onDelete: "cascade" }),
+  cardDeckId: text("card_deck_id", { enum: CARD_DECK_IDS }).notNull().default("modified-fibonacci"),
+  cardValues: text("card_values", { mode: "json" }).$type<string[]>().notNull(),
+  updatedAt: updatedAt(),
+});
+
+/** Explicit access. Organization owners and admins have it without a row here. */
 export const workspaceMembers = sqliteTable(
   "workspace_members",
   {
@@ -191,24 +266,6 @@ export const workspaceMembers = sqliteTable(
   table => ({
     pk: primaryKey({ columns: [table.workspaceId, table.userId] }),
     userIdx: index("workspace_members_user_idx").on(table.userId),
-  }),
-);
-
-export const workspaceInvites = sqliteTable(
-  "workspace_invites",
-  {
-    id: text("id").primaryKey(),
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
-    /** SHA-256 of the invite token. The raw token is shown once, at creation. */
-    tokenHash: text("token_hash").notNull(),
-    role: text("role", { enum: WORKSPACE_ROLES }).notNull().default("member"),
-    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
-    expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
-    createdAt: createdAt(),
-  },
-  table => ({
-    tokenIdx: uniqueIndex("workspace_invites_token_idx").on(table.tokenHash),
-    workspaceIdx: index("workspace_invites_workspace_idx").on(table.workspaceId),
   }),
 );
 
@@ -295,8 +352,7 @@ export const workItems = sqliteTable(
     assigneeUserId: text("assignee_user_id").references(() => user.id, { onDelete: "set null" }),
     estimate: real("estimate"),
     declineReason: text("decline_reason"),
-    /** Set while (and after) the item is estimated in a planning poker room. */
-    pokerRoomId: text("poker_room_id").references(() => rooms.id, { onDelete: "set null" }),
+    /** The item's story on the workspace's poker table, once sent there. */
     pokerStoryId: text("poker_story_id"),
     triagedAt: integer("triaged_at", { mode: "timestamp" }),
     startedAt: integer("started_at", { mode: "timestamp" }),
@@ -309,7 +365,7 @@ export const workItems = sqliteTable(
     statusIdx: index("work_items_status_idx").on(table.workspaceId, table.status, table.sortOrder),
     projectIdx: index("work_items_project_idx").on(table.projectId),
     sprintIdx: index("work_items_sprint_idx").on(table.sprintId),
-    pokerIdx: uniqueIndex("work_items_poker_story_idx").on(table.pokerRoomId, table.pokerStoryId),
+    pokerIdx: uniqueIndex("work_items_poker_story_idx").on(table.workspaceId, table.pokerStoryId),
   }),
 );
 
@@ -387,6 +443,26 @@ export const pullRequestReviews = sqliteTable(
   },
   table => ({
     pk: primaryKey({ columns: [table.pullRequestId, table.reviewerLogin] }),
+  }),
+);
+
+/**
+ * One row per check suite on a commit, so a passing suite can't hide a failing
+ * one. `pull_requests.checks_state` is the combined result. Keyed by commit
+ * because a suite can report before its pull request event arrives.
+ */
+export const pullRequestChecks = sqliteTable(
+  "pull_request_checks",
+  {
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    repoFullName: text("repo_full_name").notNull(),
+    headSha: text("head_sha").notNull(),
+    suiteId: text("suite_id").notNull(),
+    state: text("state", { enum: CHECKS_STATES }).notNull(),
+    githubUpdatedAt: integer("github_updated_at", { mode: "timestamp" }).notNull(),
+  },
+  table => ({
+    pk: primaryKey({ columns: [table.workspaceId, table.repoFullName, table.headSha, table.suiteId] }),
   }),
 );
 

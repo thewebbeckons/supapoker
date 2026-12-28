@@ -1,11 +1,6 @@
 import { createAuthClient } from "better-auth/vue";
-import { anonymousClient } from "better-auth/client/plugins";
 
-const authClientOptions = {
-  plugins: [anonymousClient()],
-};
-
-type AuthClient = ReturnType<typeof createAuthClient<typeof authClientOptions>>;
+type AuthClient = ReturnType<typeof createAuthClient>;
 
 let client: AuthClient | null = null;
 
@@ -20,7 +15,6 @@ function getAuthBaseUrl() {
 function getAuthClient() {
   client ??= createAuthClient({
     baseURL: getAuthBaseUrl(),
-    ...authClientOptions,
   });
 
   return client;

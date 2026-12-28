@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { anonymous, captcha } from "better-auth/plugins";
+import { captcha } from "better-auth/plugins";
 import { useLogger } from "evlog";
 import { toWebRequest, type H3Event } from "h3";
 import { db } from "hub:db";
@@ -51,15 +51,10 @@ function getSiteUrl(event: H3Event) {
 const CAPTCHA_ENDPOINTS = [
   "/sign-up/email",
   "/sign-in/email",
-  "/sign-in/anonymous",
   "/request-password-reset",
 ];
 
-/**
- * Matches no real route, which disables the captcha plugin without dropping it
- * from the `plugins` tuple — a conditional plugin list widens the array type and
- * breaks better-auth's inference of the anonymous plugin's `isAnonymous` field.
- */
+/** Matches no real route, which disables the captcha plugin in local dev. */
 const CAPTCHA_DISABLED_ENDPOINTS = ["/__captcha-disabled"];
 
 export function createAuth(event: H3Event) {
@@ -86,6 +81,13 @@ export function createAuth(event: H3Event) {
       provider: "sqlite",
       schema,
     }),
+    user: {
+      additionalFields: {
+        // Marks guest accounts from before sign-up was required. Loaded so
+        // getAppSession can refuse them; never settable by a client.
+        isAnonymous: { type: "boolean", required: false, input: false },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -135,16 +137,6 @@ export function createAuth(event: H3Event) {
         expectedAction: AUTH_TURNSTILE_ACTION,
         allowedHostnames: [new URL(siteUrl).hostname],
       }),
-      anonymous({
-        generateName: () => "Guest",
-        onLinkAccount: async ({ anonymousUser, newUser }) => {
-          await linkAnonymousAppData(
-            event,
-            anonymousUser.user.id,
-            newUser.user.id,
-          );
-        },
-      }),
     ],
     // The default "memory" store is per-isolate on Workers, so it barely
     // constrains a distributed caller. D1 gives every isolate one shared window.
@@ -173,18 +165,17 @@ export async function getAppSession(event: H3Event) {
     const auth = createAuth(event);
     const request = toWebRequest(event);
     const session = await auth.api.getSession({ headers: request.headers });
+    // Guest accounts no longer exist, but their cookies can outlive them.
+    const isGuest = session?.user.isAnonymous === true;
 
     log.set({
       auth: {
         operation: "session.lookup",
-        outcome: session?.user ? "authenticated" : "anonymous",
-        principal: session?.user
-          ? (isAnonymousAppUser(session.user) ? "guest" : "registered")
-          : "none",
+        outcome: isGuest ? "guest-refused" : session ? "authenticated" : "signed-out",
       },
     });
 
-    return session;
+    return isGuest ? null : session;
   } catch (error) {
     log.error(
       error instanceof Error ? error : String(error),
@@ -203,28 +194,12 @@ export async function requireAppUser(event: H3Event) {
     });
   }
 
-  if (isAnonymousAppUser(session.user)) {
-    await touchGuestActivity(session.user);
-  } else {
-    await ensureProfileForUser({
-      id: session.user.id,
-      email: session.user.email,
-      name: session.user.name || session.user.email,
-      image: session.user.image,
-    });
-  }
+  await ensureProfileForUser({
+    id: session.user.id,
+    email: session.user.email,
+    name: session.user.name || session.user.email,
+    image: session.user.image,
+  });
 
   return session.user;
-}
-
-export async function requireRegisteredAppUser(event: H3Event) {
-  const user = await requireAppUser(event);
-  if (isAnonymousAppUser(user)) {
-    throw createError({
-      statusCode: 403,
-      message: "Create an account to access this feature.",
-      data: { code: "ACCOUNT_REQUIRED" },
-    });
-  }
-  return user;
 }
