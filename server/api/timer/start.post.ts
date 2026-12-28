@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const { workspace } = await requireWorkspaceFor(user.id, body.workspaceSlug, "member");
+  const { workspace } = await requireWorkspaceFor(user, body.workspaceSlug, "member");
   const project = await requireProject(workspace.id, body.projectId);
   const workItem = await validateWorkItemForProject(workspace.id, project.id, body.workItemId);
 

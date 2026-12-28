@@ -1,4 +1,4 @@
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import type { Project } from "#shared/types/planning";
 import { PROJECT_HEALTHS, PROJECT_KINDS, PROJECT_STATUSES } from "#shared/utils/planning";

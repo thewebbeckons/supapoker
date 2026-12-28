@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import type { Project, ProjectUpdate } from "#shared/types/planning";
 import { PROJECT_KINDS, PROJECT_STATUSES } from "#shared/utils/planning";

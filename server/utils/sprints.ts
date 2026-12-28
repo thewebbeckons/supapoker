@@ -1,4 +1,4 @@
-import type { schema } from "hub:db";
+import type { schema } from "#server/db";
 import type { Sprint } from "#shared/types/planning";
 
 export function mapSprint(row: typeof schema.sprints.$inferSelect): Sprint {

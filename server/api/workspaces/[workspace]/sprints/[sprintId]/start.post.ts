@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import type { Sprint } from "#shared/types/planning";
 import { isUniqueConstraintError } from "../-helpers";
 

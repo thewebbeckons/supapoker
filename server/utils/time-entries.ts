@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import type { ProjectRef, TimeEntry } from "#shared/types/planning";
 import { formatItemRef, hasWorkspaceRole, type WorkspaceRole } from "#shared/utils/planning";

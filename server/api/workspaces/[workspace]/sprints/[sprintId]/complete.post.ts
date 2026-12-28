@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import type { Sprint } from "#shared/types/planning";
 import {

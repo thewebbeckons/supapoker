@@ -6,6 +6,7 @@ const { collapsed = false } = defineProps<{ collapsed?: boolean }>();
 
 const route = useRoute();
 const { workspace, workspaces, can, path } = useWorkspace();
+const { isAdmin, signOut } = useCurrentUser();
 const { data: counts } = usePipeline();
 
 interface Stage {
@@ -48,9 +49,10 @@ const workspaceMenu = computed<DropdownMenuItem[][]>(() => [
   })),
   [
     ...(can("member") ? [{ label: "Workspace settings", icon: "i-lucide-settings", to: path("settings") }] : []),
-    { label: "All workspaces", icon: "i-lucide-layout-grid", to: "/w" },
-    ...(workspace.value ? [{ label: workspace.value.organization.name, icon: "i-lucide-building-2", to: `/o/${workspace.value.organization.slug}` }] : []),
+    { label: "All workspaces", icon: "i-lucide-layout-grid", to: "/" },
+    ...(isAdmin.value ? [{ label: "People", icon: "i-lucide-users", to: "/people" }] : []),
     { label: "Account settings", icon: "i-lucide-user", to: "/account" },
+    { label: "Log out", icon: "i-lucide-log-out", onSelect: () => { void signOut(); } },
   ],
 ]);
 </script>

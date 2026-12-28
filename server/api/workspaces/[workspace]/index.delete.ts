@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 
 export default defineEventHandler(async (event) => {
   const { workspace } = await requireWorkspace(event, "admin");
@@ -12,6 +12,6 @@ export default defineEventHandler(async (event) => {
     .where(and(eq(w.id, workspace.id), eq(w.name, workspace.name)))
     .returning({ id: w.id });
   if (!row) throw createError({ statusCode: 400, message: "Enter the current workspace name exactly." });
-  // TODO poker bridge: await clearPokerTable(event,workspace.id);
+  await clearPokerTable(event, workspace.id);
   return { ok: true };
 });

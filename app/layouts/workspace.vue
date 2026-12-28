@@ -14,14 +14,14 @@ const { workspace, status, can } = useWorkspace();
       title="We couldn't find that workspace"
       description="It may have been removed, or you may need an invite from someone in it."
     >
-      <UButton to="/w" label="Your workspaces" />
+      <UButton to="/" label="Your workspaces" />
     </WorkspaceEmptyState>
   </div>
 
   <UDashboardGroup v-else>
     <UDashboardSidebar collapsible :default-size="16" :min-size="13" :max-size="22" resizable>
       <template #header="{ collapsed }">
-        <NuxtLink to="/w" class="flex items-center gap-2 font-medium tracking-[-0.03em] text-highlighted" aria-label="SupaPoker home">
+        <NuxtLink to="/" class="flex items-center gap-2 font-medium tracking-[-0.03em] text-highlighted" aria-label="SupaPoker home">
           <img src="/logo.svg" alt="" class="size-6 shrink-0">
           <span v-if="!collapsed">SupaPoker</span>
         </NuxtLink>

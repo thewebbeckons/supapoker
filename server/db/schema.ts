@@ -3,8 +3,8 @@ import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from
 import { CARD_DECK_IDS } from "../../app/utils/card-decks";
 import type { DashboardConfig, InviteWorkspace, ProjectLink } from "../../shared/types/planning";
 import {
+  ACCOUNT_ROLES,
   CHECKS_STATES,
-  ORGANIZATION_ROLES,
   PROJECT_HEALTHS,
   PROJECT_KINDS,
   PROJECT_STATUSES,
@@ -25,8 +25,11 @@ export const user = sqliteTable(
     name: text("name").notNull(),
     email: text("email").notNull(),
     emailVerified: integer("emailVerified", { mode: "boolean" }).notNull().default(false),
-    isAnonymous: integer("isAnonymous", { mode: "boolean" }).default(false),
     image: text("image"),
+    /** Admins manage people and every workspace. Never settable by a client. */
+    role: text("role", { enum: ACCOUNT_ROLES }).notNull().default("member"),
+    /** Set when an admin turns the account off. Their history stays. */
+    deactivatedAt: integer("deactivatedAt", { mode: "timestamp" }),
     createdAt: integer("createdAt", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
     updatedAt: integer("updatedAt", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   },
@@ -108,58 +111,14 @@ export const profiles = sqliteTable("profiles", {
   userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   avatarPath: text("avatar_path"),
-  lastActiveAt: integer("last_active_at", { mode: "timestamp" }),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
 });
-
-/**
- * Standalone rooms from before workspaces, along with `roomParticipants` and
- * `guestRoomOwnerships`. Nothing creates these now; they're kept so existing
- * data survives until someone decides to drop it.
- */
-export const rooms = sqliteTable("rooms", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  description: text("description"),
-  adminUserId: text("admin_user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  cardDeckId: text("card_deck_id", {
-    enum: ["modified-fibonacci", "fibonacci", "t-shirt", "effort", "powers-of-two", "linear", "custom"],
-  }).notNull().default("modified-fibonacci"),
-  cardValues: text("card_values").notNull().default('["0","0.5","1","2","3","5","8","13","20","40","100","?","☕"]'),
-  activeStoryTitle: text("active_story_title"),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-});
-
-export const roomParticipants = sqliteTable(
-  "room_participants",
-  {
-    roomId: text("room_id").notNull().references(() => rooms.id, { onDelete: "cascade" }),
-    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-    joinedAt: integer("joined_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-  },
-  table => ({
-    pk: primaryKey({ columns: [table.roomId, table.userId] }),
-  }),
-);
-
-export const guestRoomOwnerships = sqliteTable(
-  "guest_room_ownerships",
-  {
-    userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
-    roomId: text("room_id").notNull().references(() => rooms.id, { onDelete: "cascade" }),
-    createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-  },
-  table => ({
-    roomIdIdx: uniqueIndex("guest_room_ownerships_room_id_idx").on(table.roomId),
-  }),
-);
 
 /* -------------------------------------------------------------------------- */
 /* Planning platform                                                          */
 /*                                                                            */
-/* Organizations hold people and workspaces; workspaces hold the work. Enum   */
+/* One installation is one organization; workspaces hold the work. Enum       */
 /* values come from `shared/utils/planning.ts` so the client, server, and     */
 /* database agree.                                                            */
 /* -------------------------------------------------------------------------- */
@@ -167,56 +126,38 @@ export const guestRoomOwnerships = sqliteTable(
 const createdAt = () => integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date());
 const updatedAt = () => integer("updated_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date());
 
-export const organizations = sqliteTable(
-  "organizations",
+/** Installation-wide settings. Exactly one row, with id 1. */
+export const settings = sqliteTable("settings", {
+  id: integer("id").primaryKey(),
+  organizationName: text("organization_name"),
+  /**
+   * The ADMIN_EMAIL and ADMIN_PASSWORD last applied (password hashed), so the
+   * deploy-time admin is set up once and again only when those values change.
+   */
+  adminSeedEmail: text("admin_seed_email"),
+  adminSeedHash: text("admin_seed_hash"),
+  updatedAt: updatedAt(),
+});
+
+/** People who have an invite link but haven't created their account yet. */
+export const invites = sqliteTable(
+  "invites",
   {
     id: text("id").primaryKey(),
-    name: text("name").notNull(),
-    slug: text("slug").notNull(),
-    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  table => ({
-    slugIdx: uniqueIndex("organizations_slug_idx").on(table.slug),
-  }),
-);
-
-export const organizationMembers = sqliteTable(
-  "organization_members",
-  {
-    organizationId: text("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-    role: text("role", { enum: ORGANIZATION_ROLES }).notNull().default("member"),
-    joinedAt: integer("joined_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-  },
-  table => ({
-    pk: primaryKey({ columns: [table.organizationId, table.userId] }),
-    userIdx: index("organization_members_user_idx").on(table.userId),
-  }),
-);
-
-/**
- * People added by email who haven't joined yet. There is no invite token: the
- * person signs in with that verified address and accepts from inside the app.
- */
-export const organizationInvites = sqliteTable(
-  "organization_invites",
-  {
-    id: text("id").primaryKey(),
-    organizationId: text("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-    /** Lowercase. */
+    /** Lowercase. The account is created with this address. */
     email: text("email").notNull(),
-    role: text("role", { enum: ORGANIZATION_ROLES }).notNull().default("member"),
-    /** Workspaces they join on accepting, with their role in each. */
+    role: text("role", { enum: ACCOUNT_ROLES }).notNull().default("member"),
+    /** Workspaces they join, with their role in each. */
     workspaces: text("workspaces", { mode: "json" }).$type<InviteWorkspace[]>().notNull().default(sql`'[]'`),
+    /** SHA-256 of the link's token. The token itself is shown once and never stored. */
+    tokenHash: text("token_hash").notNull(),
     invitedByUserId: text("invited_by_user_id").references(() => user.id, { onDelete: "set null" }),
     expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
     createdAt: createdAt(),
   },
   table => ({
-    emailIdx: uniqueIndex("organization_invites_email_idx").on(table.organizationId, table.email),
-    lookupIdx: index("organization_invites_lookup_idx").on(table.email),
+    emailIdx: uniqueIndex("invites_email_idx").on(table.email),
+    tokenIdx: uniqueIndex("invites_token_idx").on(table.tokenHash),
   }),
 );
 
@@ -224,7 +165,6 @@ export const workspaces = sqliteTable(
   "workspaces",
   {
     id: text("id").primaryKey(),
-    organizationId: text("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     /** Prefix for work item references, e.g. `OPS` in `OPS-42`. */
@@ -239,7 +179,6 @@ export const workspaces = sqliteTable(
   },
   table => ({
     slugIdx: uniqueIndex("workspaces_slug_idx").on(table.slug),
-    organizationIdx: index("workspaces_organization_idx").on(table.organizationId),
   }),
 );
 
@@ -254,7 +193,7 @@ export const pokerTables = sqliteTable("poker_tables", {
   updatedAt: updatedAt(),
 });
 
-/** Explicit access. Organization owners and admins have it without a row here. */
+/** Explicit access. Account admins can open every workspace without a row here. */
 export const workspaceMembers = sqliteTable(
   "workspace_members",
   {

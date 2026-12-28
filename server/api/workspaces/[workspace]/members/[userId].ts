@@ -1,42 +1,33 @@
-import { and, eq, sql, isNull } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import { WORKSPACE_ROLES } from "#shared/utils/planning";
+
+/** PATCH adds someone or changes their role; DELETE takes their access away. */
 export default defineEventHandler(async (event) => {
+  assertMethod(event, ["PATCH", "DELETE"]);
   const { workspace } = await requireWorkspace(event, "admin");
   const userId = getRouterParam(event, "userId")!;
-  const { organizationMembers: m, workspaceMembers: a, timeEntries: t } = schema;
-  const eligible = and(eq(m.organizationId, workspace.organizationId), eq(m.userId, userId), eq(m.role, "member"));
+  const { user, workspaceMembers, timeEntries } = schema;
+
+  const target = await db.query.user.findFirst({ where: and(eq(user.id, userId), isNull(user.deactivatedAt)) });
+  if (!target) throw createError({ statusCode: 404, message: "Person not found." });
+  if (target.role === "admin") throw createError({ statusCode: 400, message: "Admins always have access to every workspace." });
+
   if (event.method === "DELETE") {
-    const [rows] = await db.batch([
-      db
-        .delete(a)
-        .where(
-          and(
-            eq(a.workspaceId, workspace.id),
-            eq(a.userId, userId),
-            sql`exists (select 1 from ${m} where ${eligible})`,
-          ),
-        )
-        .returning(),
-      db
-        .update(t)
-        .set({ durationSeconds: sql`max(1,unixepoch()-${t.startedAt})`, updatedAt: new Date() })
-        .where(
-          and(sql`changes()>0`, eq(t.workspaceId, workspace.id), eq(t.userId, userId), isNull(t.durationSeconds)),
-        ),
+    await db.batch([
+      db.delete(workspaceMembers).where(and(eq(workspaceMembers.workspaceId, workspace.id), eq(workspaceMembers.userId, userId))),
+      db.update(timeEntries)
+        .set({ durationSeconds: sql`max(1, unixepoch() - ${timeEntries.startedAt})`, updatedAt: new Date() })
+        .where(and(eq(timeEntries.workspaceId, workspace.id), eq(timeEntries.userId, userId), isNull(timeEntries.durationSeconds))),
     ]);
-    if (!rows.length) throw createError({ statusCode: 404, message: "No editable membership found." });
   } else {
-    assertMethod(event, "PATCH");
     const { role } = await readValidatedBody(event, z.object({ role: z.enum(WORKSPACE_ROLES) }).parse);
-    const rows = await db
-      .insert(a)
-      .select(sql`select ${workspace.id},user_id,${role},unixepoch() from ${m} where ${eligible}`)
-      .onConflictDoUpdate({ target: [a.workspaceId, a.userId], set: { role } })
-      .returning();
-    if (!rows.length)
-      throw createError({ statusCode: 400, message: "Choose a regular member of this organization." });
+    await db.insert(workspaceMembers)
+      .values({ workspaceId: workspace.id, userId, role })
+      .onConflictDoUpdate({ target: [workspaceMembers.workspaceId, workspaceMembers.userId], set: { role } });
   }
+
+  await syncRoomSessions(event, [workspace.id]);
   return { ok: true };
 });

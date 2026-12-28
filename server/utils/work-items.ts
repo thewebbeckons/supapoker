@@ -1,5 +1,5 @@
 import { and, eq, inArray, max, sql } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import type { ProjectRef, WorkItem } from "#shared/types/planning";
 import {
   formatItemRef,

@@ -35,10 +35,10 @@ async function generate() {
         <li>Keep “Active” checked and click “Add webhook”. Refresh below to confirm the ping.</li>
       </ol>
       <p>Payload URL</p>
-      <ReviewCopy label="payload URL" :value="url" />
+      <AppCopyField label="payload URL" :value="url" />
       <template v-if="secret">
         <p role="status">Copy this secret now. You won’t be able to view it again.</p>
-        <ReviewCopy label="secret" :value="secret" />
+        <AppCopyField label="secret" :value="secret" />
         <UButton type="button" color="neutral" variant="ghost" @click="secret = ''">Hide secret</UButton>
       </template>
       <UButton type="button" color="neutral" variant="outline" :loading="busy" @click="generate">

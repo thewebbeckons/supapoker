@@ -45,8 +45,8 @@ test("slugs and durations format cleanly", () => {
   assert.equal(formatDuration(7200), "2h");
 });
 
-test("organization admins run every workspace, members only where added", () => {
-  assert.equal(effectiveWorkspaceRole("owner", null), "admin");
+test("admins run every workspace, members only where added", () => {
+  assert.equal(effectiveWorkspaceRole("admin", null), "admin");
   assert.equal(effectiveWorkspaceRole("admin", "requester"), "admin");
   assert.equal(effectiveWorkspaceRole("member", "requester"), "requester");
   assert.equal(effectiveWorkspaceRole("member", null), null);

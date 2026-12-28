@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import type { ProjectUpdate } from "#shared/types/planning";
 import { PROJECT_HEALTHS } from "#shared/utils/planning";

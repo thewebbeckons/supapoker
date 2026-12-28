@@ -1,4 +1,1 @@
-export default defineEventHandler(async (event) => {
-  const user = await requireAppUser(event);
-  return listWorkspacesFor(user.id);
-});
+export default defineEventHandler(async event => listWorkspacesFor(await requireAppUser(event)));

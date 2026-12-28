@@ -1,6 +1,6 @@
 import type { WorkspaceMember } from "#shared/types/planning";
 
-/** Everyone who can work in the workspace, including organization admins. */
+/** Everyone who can work in the workspace, including account admins. */
 export default defineEventHandler(async (event): Promise<WorkspaceMember[]> => {
   const { workspace } = await requireWorkspace(event);
   const rows = await listWorkspaceAccess(workspace.id);
@@ -9,7 +9,7 @@ export default defineEventHandler(async (event): Promise<WorkspaceMember[]> => {
   return rows
     .flatMap((row) => {
       const person = people.get(row.userId);
-      return person ? [{ ...person, role: row.role, joinedAt: row.joinedAt.toISOString() }] : [];
+      return person ? [{ ...person, role: row.role, isAccountAdmin: row.isAccountAdmin }] : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 });

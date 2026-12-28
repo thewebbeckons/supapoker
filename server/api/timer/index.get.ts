@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 
 /** Returns the caller's currently running timer across all workspaces, if any. */
 export default defineEventHandler(async (event) => {

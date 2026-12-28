@@ -1,43 +1,53 @@
 {
   "name": "supapoker",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "pnpm build && pnpm db:migrate:local && wrangler dev --port 8787",
     "build": "nuxt build",
-    "cf:deploy": "pnpm db:migrate:remote && wrangler --cwd .output deploy",
-    "cf:local": "pnpm build && CI=true wrangler d1 migrations apply DB --local --config .output/server/wrangler.json --persist-to .wrangler/state && wrangler dev --config .output/server/wrangler.json --persist-to .wrangler/state --env-file .env --var NUXT_PUBLIC_SITE_URL:http://localhost:8787",
-    "cf:preview": "pnpm build && wrangler --cwd .output dev",
-    "db:generate": "nuxt db generate",
-    "db:migrate": "nuxt db migrate",
-    "db:migrate:remote": "pnpm build && wrangler d1 migrations apply DB --remote --config .output/server/wrangler.json",
-    "dev": "pnpm run cf:local",
-    "dev:nuxt": "nuxt dev",
-    "preview": "nuxt preview",
+    "deploy": "pnpm db:migrate && wrangler deploy",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "wrangler d1 migrations apply DB --remote",
+    "db:migrate:local": "CI=true wrangler d1 migrations apply DB --local",
     "postinstall": "nuxt prepare",
     "test": "node --test tests/*.test.ts",
-    "typecheck": "nuxi typecheck"
+    "typecheck": "nuxt typecheck"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_EMAIL": {
+        "description": "Email address of the first admin. You sign in with it once the deploy finishes."
+      },
+      "ADMIN_PASSWORD": {
+        "description": "Password for the first admin, at least 8 characters. You can change it in the app later."
+      },
+      "BETTER_AUTH_SECRET": {
+        "description": "Signs login sessions. Use a random value of at least 32 characters, such as the output of `openssl rand -base64 32`."
+      },
+      "DB": {
+        "description": "Holds all of your planning data."
+      },
+      "AVATARS": {
+        "description": "Stores profile pictures."
+      }
+    }
   },
   "dependencies": {
     "@nuxt/ui": "^4.8.2",
-    "@nuxthub/core": "^0.10.7",
-    "@posthog/nuxt": "^1.7.80",
     "@vueuse/core": "^14.3.0",
-    "@vueuse/nuxt": "^14.1.0",
     "better-auth": "^1.6.22",
     "drizzle-orm": "^0.45.2",
-    "evlog": "^2.22.0",
     "image-meta": "^0.2.2",
     "nuxt": "^4.5.1",
-    "nuxt-email-renderer": "^2.8.0",
-    "posthog-node": "^5.46.0",
-    "vue": "latest",
-    "vue-router": "latest",
+    "tailwindcss": "^4.3.1",
+    "vue": "^3.5.40",
+    "vue-router": "^5.2.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260626.1",
     "@iconify-json/lucide": "^1.2.82",
-    "@nuxt/hints": "^1.0.0-alpha.4",
     "@types/node": "^26.0.1",
     "drizzle-kit": "^0.31.10",
     "vue-tsc": "^3.3.5",

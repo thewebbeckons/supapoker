@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { WORKSPACE_ROLES, type WorkspaceRole } from "#shared/utils/planning";
 
-import { apiErrorMessage } from "~/utils/api-error";
+import type { Person } from "#shared/types/planning";
 
 definePageMeta({ layout: "workspace", middleware: ["registered-auth"], key: (route) => route.path });
 const { workspace, can, refresh, api } = useWorkspace();
@@ -13,17 +13,11 @@ const busy = ref(false);
 const toast = useToast();
 const { user } = useCurrentUser();
 const roles = [...WORKSPACE_ROLES];
-const {
-  data: org,
-  error: orgError,
-  refresh: reloadOrg,
-} = useFetch(`/api/organizations/${workspace.value!.organization.slug}`);
-const candidates = computed(
-  () =>
-    org.value?.members
-      .filter((p) => p.role === "member" && !members.value.some((m) => m.id === p.id))
-      .map((p) => ({ label: p.name, value: p.id })) ?? [],
+const { data: candidateList, error: candidatesError, refresh: reloadCandidates } = useFetch<Person[]>(
+  () => api("candidates"),
+  { default: () => [], immediate: can("admin") },
 );
+const candidates = computed(() => candidateList.value.map(person => ({ label: person.name, value: person.id })));
 const selected = ref<string>();
 const newRole = ref<WorkspaceRole>("member");
 const endpoint = api("").slice(0, -1);
@@ -53,7 +47,7 @@ function setRole(id: string, role: WorkspaceRole) {
   return change(async () => {
     await $fetch(api(`members/${id}`), { method: "PATCH", body: { role } });
     selected.value = undefined;
-    await Promise.all([reload(), refresh()]);
+    await Promise.all([reload(), refresh(), reloadCandidates()]);
   });
 }
 
@@ -62,12 +56,12 @@ function remove(id: string, label: string) {
   return change(async () => {
     await $fetch(api(`members/${id}`), { method: "DELETE" });
     if (id === user.value?.id) await exitWorkspace();
-    else await reload();
+    else await Promise.all([reload(), reloadCandidates()]);
   });
 }
 
 async function exitWorkspace() {
-  await navigateTo("/w");
+  await navigateTo("/");
   await refresh();
 }
 
@@ -107,16 +101,16 @@ function deleteWorkspace() {
       </section>
       <section class="space-y-3 py-6">
         <h2 class="text-lg font-medium text-highlighted">Members</h2>
-        <div v-if="orgError" role="alert">
-          Couldn’t load organization access.
-          <UButton color="neutral" variant="ghost" label="Retry" @click="reloadOrg()" />
+        <div v-if="candidatesError" role="alert">
+          Couldn't load the people you can add.
+          <UButton color="neutral" variant="ghost" label="Retry" @click="reloadCandidates()" />
         </div>
         <form
           v-if="can('admin') && candidates.length"
           class="flex flex-wrap items-end gap-2"
           @submit.prevent="selected && setRole(selected, newRole)"
         >
-          <UFormField label="Organization member"
+          <UFormField label="Person"
             ><USelect v-model="selected" :items="candidates" placeholder="Choose a person" class="w-48"
           /></UFormField>
           <UFormField label="Workspace role"><USelect v-model="newRole" :items="roles" class="w-32" /></UFormField>
@@ -133,11 +127,8 @@ function deleteWorkspace() {
             <UAvatar :src="member.avatar ?? undefined" :alt="member.name" />
             <div class="min-w-32 flex-1">
               <p class="wrap-anywhere font-medium">{{ member.name }}</p>
-              <p class="text-xs text-muted">
-                Joined <time class="font-mono">{{ member.joinedAt.slice(0, 10) }}</time>
-              </p>
             </div>
-            <template v-if="can('admin') && org?.members.some((p) => p.id === member.id && p.role === 'member')">
+            <template v-if="can('admin') && !member.isAccountAdmin">
               <USelect
                 :model-value="member.role"
                 :items="roles"
@@ -155,11 +146,7 @@ function deleteWorkspace() {
                 @click="remove(member.id, member.name)"
               />
             </template>
-            <span v-else class="capitalize">{{
-              org?.members.some((p) => p.id === member.id && p.role !== "member")
-                ? "Organization admin"
-                : member.role
-            }}</span>
+            <span v-else class="text-muted">{{ member.isAccountAdmin ? "Admin of every workspace" : member.role }}</span>
           </li>
         </ul>
       </section>
@@ -174,8 +161,8 @@ function deleteWorkspace() {
         <form class="space-y-3" @submit.prevent="deleteWorkspace">
           <p class="text-muted">
             Deleting this workspace permanently removes workspace access, the poker table and its votes, projects,
-            requests, items, sprints, activity, time entries, dashboards and review data. Organization memberships
-            and GitHub repositories stay intact.
+            requests, items, sprints, activity, time entries, dashboards and review data. Accounts and GitHub
+            repositories stay intact.
           </p>
           <UFormField :label="`Type ${workspace.name} to confirm deletion`" class="wrap-anywhere">
             <UInput v-model="confirmation" class="w-full" autocomplete="off" required />

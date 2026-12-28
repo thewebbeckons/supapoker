@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 
 /** Deletes a time entry. Members can delete their own; admins and owners can delete anyone's. */
 export default defineEventHandler(async (event) => {

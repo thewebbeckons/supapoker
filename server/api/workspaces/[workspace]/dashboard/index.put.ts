@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import { DASHBOARD_FIELDS, type DashboardConfig } from "#shared/types/planning";
 

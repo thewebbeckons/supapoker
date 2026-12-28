@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import type { Project } from "#shared/types/planning";
 
 export default defineEventHandler(async (event): Promise<Project> => {

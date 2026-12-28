@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import type { ProjectRef } from "#shared/types/planning";
 
 /** Unarchived projects and assets for pickers. Requesters need it to file work. */

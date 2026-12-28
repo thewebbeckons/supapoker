@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { H3Event } from "h3";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import type { WorkspaceRow } from "./workspace";
 
 export async function withPlanningLock<T>(event: H3Event, workspaceId: string, run: () => Promise<T>) {

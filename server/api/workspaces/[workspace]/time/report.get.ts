@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import { formatItemRef } from "#shared/utils/planning";
 import type { TimeReport } from "../../../../utils/time-entries";

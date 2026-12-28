@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import type { PullRequest } from "#shared/types/planning";
 import { formatItemRef, slugify } from "#shared/utils/planning";

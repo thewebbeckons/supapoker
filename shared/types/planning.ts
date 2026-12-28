@@ -1,6 +1,6 @@
 import type {
+  AccountRole,
   ChecksState,
-  OrganizationRole,
   ProjectHealth,
   ProjectKind,
   ProjectStatus,
@@ -16,24 +16,6 @@ import type {
 
 /** API shapes. Timestamps are ISO strings; `*On`/`*Date` are `YYYY-MM-DD`. */
 
-export interface OrganizationRef {
-  id: string;
-  name: string;
-  slug: string;
-}
-
-export interface Organization extends OrganizationRef {
-  /** The caller's own role. */
-  role: OrganizationRole;
-}
-
-export interface OrganizationMember extends Person {
-  email: string;
-  role: OrganizationRole;
-  joinedAt: string;
-  workspaces: { id: string; name: string; role: WorkspaceRole }[];
-}
-
 export interface InviteWorkspace {
   workspaceId: string;
   role: WorkspaceRole;
@@ -44,7 +26,6 @@ export interface Workspace {
   name: string;
   slug: string;
   itemPrefix: string;
-  organization: OrganizationRef;
   /** The caller's effective role. */
   role: WorkspaceRole;
 }
@@ -56,9 +37,28 @@ export interface Person {
   avatar: string | null;
 }
 
+/** Someone with an account, as admins see them. */
+export interface Account extends Person {
+  email: string;
+  role: AccountRole;
+  active: boolean;
+  joinedAt: string;
+  /** Workspaces they can open, with their effective role. */
+  workspaces: (InviteWorkspace & { name: string })[];
+}
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: AccountRole;
+  workspaces: InviteWorkspace[];
+  expiresAt: string;
+}
+
 export interface WorkspaceMember extends Person {
   role: WorkspaceRole;
-  joinedAt: string;
+  /** Admins have access everywhere, so it can't be changed per workspace. */
+  isAccountAdmin: boolean;
 }
 
 export interface ProjectLink {

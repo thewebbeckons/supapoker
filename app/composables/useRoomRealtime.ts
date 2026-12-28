@@ -85,7 +85,7 @@ export function useRoomRealtime(
   }
 
   async function leaveRoom() {
-    await navigateTo("/w");
+    await navigateTo("/");
   }
 
   function clearHeartbeat() {

@@ -1,5 +1,5 @@
 import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 
 /** Live counts beside each workflow stage in the sidebar. */
 export default defineEventHandler(async (event) => {

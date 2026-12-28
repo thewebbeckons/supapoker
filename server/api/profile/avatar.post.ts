@@ -1,9 +1,6 @@
-import { useLogger } from "evlog";
-import { blob } from "hub:blob";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 
 export default defineEventHandler(async (event) => {
-  const log = useLogger(event);
   const user = await requireAppUser(event);
   const contentLength = Number(getRequestHeader(event, "content-length") ?? 0);
   if (Number.isFinite(contentLength) && contentLength > MAX_AVATAR_REQUEST_BYTES) {
@@ -23,10 +20,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const pathname = `${user.id}/avatar.webp`;
-  await blob.put(`avatars/${pathname}`, file.data, {
-    contentType: "image/webp",
-    access: "public",
-  });
+  await requireAvatarBucket(event).put(pathname, file.data, { httpMetadata: { contentType: "image/webp" } });
 
   const now = new Date();
 
@@ -47,20 +41,7 @@ export default defineEventHandler(async (event) => {
       },
     });
 
-  try {
-    await blob.del([
-      `avatars/${user.id}/avatar.gif`,
-      `avatars/${user.id}/avatar.jpg`,
-      `avatars/${user.id}/avatar.png`,
-    ]);
-  } catch (error) {
-    log.error(
-      error instanceof Error ? error : String(error),
-      { operation: "profile.avatar.legacy-cleanup" },
-    );
-  }
-
-  await syncUserRoomSessions(event, user.id);
+  await syncUserRoomSessions(event, user);
 
   return {
     avatarPath: pathname,

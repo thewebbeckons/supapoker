@@ -1,5 +1,5 @@
 import { and, eq, like, lt, or, sql } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 
 const limit = 1024 * 1024;

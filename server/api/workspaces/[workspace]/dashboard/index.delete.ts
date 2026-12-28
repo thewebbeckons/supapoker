@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 
 export default defineEventHandler(async (event) => {
   const { user, workspace } = await requireWorkspace(event, "member");

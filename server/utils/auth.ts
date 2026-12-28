@@ -1,205 +1,77 @@
-import { betterAuth } from "better-auth";
+import { APIError, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { captcha } from "better-auth/plugins";
-import { useLogger } from "evlog";
-import { toWebRequest, type H3Event } from "h3";
-import { db } from "hub:db";
-import * as schema from "../db/schema";
-import { AUTH_TURNSTILE_ACTION } from "~/utils/turnstile";
-
-function getRequestOrigin(event: H3Event) {
-  const request = toWebRequest(event);
-  return new URL(request.url).origin;
-}
-
-function isLocalOrigin(origin: string) {
-  const { hostname } = new URL(origin);
-  return (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "[::1]"
-  );
-}
-
-function getSiteUrl(event: H3Event) {
-  const config = useRuntimeConfig(event);
-  const configured = config.public.siteUrl;
-  const requestOrigin = getRequestOrigin(event);
-
-  if (isLocalOrigin(requestOrigin)) {
-    return requestOrigin;
-  }
-
-  if (configured) {
-    return new URL(configured).origin;
-  }
-
-  if (!import.meta.dev) {
-    throw createError({
-      statusCode: 500,
-      message: "Site URL is not configured.",
-    });
-  }
-
-  return requestOrigin;
-}
+import { eq } from "drizzle-orm";
+import { getRequestURL, toWebRequest, type H3Event } from "h3";
+import { db, schema } from "#server/db";
+import type { AccountRole } from "#shared/utils/planning";
 
 /**
- * Endpoints that mint a user, a session, or an outbound email. Each one is an
- * unbounded resource for an unauthenticated caller, so each requires a token.
+ * Accounts only come from an invite or the deploy-time admin, so Better Auth's
+ * own sign-up stays off. Nothing sends email: admins pass on links themselves.
  */
-const CAPTCHA_ENDPOINTS = [
-  "/sign-up/email",
-  "/sign-in/email",
-  "/request-password-reset",
-];
-
-/** Matches no real route, which disables the captcha plugin in local dev. */
-const CAPTCHA_DISABLED_ENDPOINTS = ["/__captcha-disabled"];
-
 export function createAuth(event: H3Event) {
-  const config = useRuntimeConfig(event);
-  const siteUrl = getSiteUrl(event);
-  const turnstileSecretKey = getCloudflareEnv(event).TURNSTILE_SECRET_KEY
-    || config.turnstileSecretKey;
-
-  // Locally the captcha is skipped unless a secret is set, so dev works without
-  // Turnstile. Everywhere else it stays on: a missing secret then fails closed
-  // on the gated endpoints only, leaving session lookups working.
-  const captchaEnabled = Boolean(turnstileSecretKey) || !import.meta.dev;
-
-  if (!captchaEnabled) {
-    useLogger(event).warn("TURNSTILE_SECRET_KEY is not set; auth captcha is disabled.", {
-      operation: "auth.captcha.disabled",
+  const { origin } = getRequestURL(event);
+  const secret = getCloudflareEnv(event).BETTER_AUTH_SECRET;
+  if (!secret || secret.length < 32) {
+    throw createError({
+      statusCode: 500,
+      message: "BETTER_AUTH_SECRET is missing or shorter than 32 characters. Set it in this Worker's settings.",
     });
   }
 
   return betterAuth({
-    baseURL: `${siteUrl}/api/auth`,
-    secret: config.betterAuthSecret,
-    database: drizzleAdapter(db, {
-      provider: "sqlite",
-      schema,
-    }),
+    baseURL: `${origin}/api/auth`,
+    trustedOrigins: [origin],
+    secret,
+    database: drizzleAdapter(db, { provider: "sqlite", schema }),
     user: {
       additionalFields: {
-        // Marks guest accounts from before sign-up was required. Loaded so
-        // getAppSession can refuse them; never settable by a client.
-        isAnonymous: { type: "boolean", required: false, input: false },
+        role: { type: "string", required: false, input: false },
+        deactivatedAt: { type: "date", required: false, input: false },
       },
     },
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: true,
-      sendResetPassword: async ({ user, url }) => {
-        const email = await renderAuthEmail("ResetPasswordEmail", {
-          email: user.email,
-          actionUrl: url,
-          appUrl: getSiteUrl(event),
-        });
-
-        await sendTransactionalEmail(event, {
-          to: user.email,
-          subject: "Reset your SupaPoker password",
-          html: email.html,
-          text: email.text,
-        });
+      disableSignUp: true,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      revokeSessionsOnPasswordReset: true,
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const account = await db.query.user.findFirst({ where: eq(schema.user.id, session.userId) });
+            if (!account || account.deactivatedAt) {
+              throw new APIError("FORBIDDEN", { message: "This account has been turned off. Ask an admin to turn it back on." });
+            }
+          },
+        },
       },
     },
-    emailVerification: {
-      sendOnSignUp: true,
-      sendVerificationEmail: async ({ user, url }) => {
-        const email = await renderAuthEmail("ConfirmAccountEmail", {
-          email: user.email,
-          actionUrl: url,
-          appUrl: getSiteUrl(event),
-        });
-
-        await sendTransactionalEmail(event, {
-          to: user.email,
-          subject: "Confirm your SupaPoker account",
-          html: email.html,
-          text: email.text,
-        });
-      },
-    },
-    socialProviders: {
-      github: {
-        clientId: config.githubClientId,
-        clientSecret: config.githubClientSecret,
-      },
-    },
-    plugins: [
-      captcha({
-        provider: "cloudflare-turnstile",
-        secretKey: turnstileSecretKey,
-        endpoints: captchaEnabled ? CAPTCHA_ENDPOINTS : CAPTCHA_DISABLED_ENDPOINTS,
-        expectedAction: AUTH_TURNSTILE_ACTION,
-        allowedHostnames: [new URL(siteUrl).hostname],
-      }),
-    ],
     // The default "memory" store is per-isolate on Workers, so it barely
     // constrains a distributed caller. D1 gives every isolate one shared window.
-    rateLimit: {
-      enabled: true,
-      storage: "database",
-    },
+    rateLimit: { enabled: true, storage: "database" },
     advanced: {
-      ipAddress: {
-        // Default is x-forwarded-for, which Cloudflare may pass as a multi-hop
-        // chain; better-auth refuses to trust those and buckets every caller
-        // under a single "no-trusted-ip" key. cf-connecting-ip is single-valued
-        // and set by the edge, overwriting anything the client sends.
-        ipAddressHeaders: ["cf-connecting-ip"],
-      },
+      // Set by Cloudflare's edge and single-valued, unlike x-forwarded-for.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
     },
-    trustedOrigins: [siteUrl],
   });
 }
 
 export async function getAppSession(event: H3Event) {
-  const log = useLogger(event);
-  log.set({ auth: { operation: "session.lookup" } });
-
-  try {
-    const auth = createAuth(event);
-    const request = toWebRequest(event);
-    const session = await auth.api.getSession({ headers: request.headers });
-    // Guest accounts no longer exist, but their cookies can outlive them.
-    const isGuest = session?.user.isAnonymous === true;
-
-    log.set({
-      auth: {
-        operation: "session.lookup",
-        outcome: isGuest ? "guest-refused" : session ? "authenticated" : "signed-out",
-      },
-    });
-
-    return isGuest ? null : session;
-  } catch (error) {
-    log.error(
-      error instanceof Error ? error : String(error),
-      { operation: "auth.session.lookup" },
-    );
-    throw error;
-  }
+  const session = await createAuth(event).api.getSession({ headers: toWebRequest(event).headers });
+  return session && !session.user.deactivatedAt ? session : null;
 }
 
 export async function requireAppUser(event: H3Event) {
   const session = await getAppSession(event);
-  if (!session?.user) {
-    throw createError({
-      statusCode: 401,
-      message: "Authentication required.",
-    });
-  }
+  if (!session) throw createError({ statusCode: 401, message: "Authentication required." });
+  return { ...session.user, role: session.user.role as AccountRole };
+}
 
-  await ensureProfileForUser({
-    id: session.user.id,
-    email: session.user.email,
-    name: session.user.name || session.user.email,
-    image: session.user.image,
-  });
-
-  return session.user;
+/** For managing people, workspaces, and installation settings. */
+export async function requireAdmin(event: H3Event) {
+  const user = await requireAppUser(event);
+  if (user.role !== "admin") throw createError({ statusCode: 403, message: "Only admins can do that." });
+  return user;
 }

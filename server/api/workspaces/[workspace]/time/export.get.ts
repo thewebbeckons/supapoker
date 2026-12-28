@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, isNotNull, lte } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 import { buildTimeReportCsv } from "~/components/time/-helpers";
 

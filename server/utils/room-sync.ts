@@ -1,6 +1,6 @@
 import type { H3Event } from "h3";
 import { eq } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import type { RoomMetadataState } from "~/types/room";
 
 export async function pokerMetadata(workspaceId: string): Promise<RoomMetadataState> {
@@ -23,12 +23,19 @@ export async function syncRoomSession(event: H3Event, workspaceId: string) {
   const stub = getRoomSessionStub(event, workspaceId);
   const sequence = await stub.beginMetadataSync();
   const metadata = await pokerMetadata(workspaceId);
-  // Legacy sessions reached only by nightly cleanup have no workspace players.
   await stub.commitMetadataSync(sequence, metadata);
   return metadata;
 }
 
-export async function syncUserRoomSessions(event: H3Event, userId: string) {
-  const workspaces = await listWorkspacesFor(userId);
-  await Promise.allSettled(workspaces.filter(w => w.role !== "requester").map(w => syncRoomSession(event, w.id)));
+/** Pushes current names and access to each table, and disconnects anyone who lost it. */
+export async function syncRoomSessions(event: H3Event, workspaceIds: Iterable<string>) {
+  const results = await Promise.allSettled([...workspaceIds].map(id => syncRoomSession(event, id)));
+  for (const result of results) {
+    if (result.status === "rejected") console.error("Couldn't sync a poker table", result.reason);
+  }
+}
+
+export async function syncUserRoomSessions(event: H3Event, user: Parameters<typeof listWorkspacesFor>[0]) {
+  const workspaces = await listWorkspacesFor(user);
+  await syncRoomSessions(event, workspaces.filter(w => w.role !== "requester").map(w => w.id));
 }
