@@ -269,6 +269,36 @@ export class RoomSession extends DurableObject<Env> {
     return this.buildSnapshot(viewerId);
   }
 
+  // A separate namespace key per workspace serializes sends to different rooms.
+  // Expiry allows recovery if the calling Worker is terminated.
+  async claimPlanning(token: string) {
+    if (this.readMetaNumber("planningUntil") > Date.now()) return false;
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO meta VALUES ('planningUntil', ?), ('planningToken', ?)",
+      String(Date.now() + 120000), token);
+    return true;
+  }
+
+  async releasePlanning(token: string) {
+    if (this.readMetaValue("planningToken") === token) {
+      this.ctx.storage.sql.exec("DELETE FROM meta WHERE key IN ('planningUntil', 'planningToken')");
+    }
+  }
+
+  async allocateStoryIds(count: number) {
+    this.assertActive();
+    return Array.from({ length: count }, () => crypto.randomUUID() as string);
+  }
+
+  async planningResult(storyId: string) {
+    this.assertActive();
+    const story = this.readStoryById(storyId);
+    return story && {
+      status: story.status,
+      estimate: story.finalEstimate,
+      actor: this.readMetaValue(`completedBy:${storyId}`),
+    };
+  }
+
   async listStories(): Promise<Story[]> {
     this.assertActive();
     return this.readStories();
@@ -277,6 +307,7 @@ export class RoomSession extends DurableObject<Env> {
   async createStories(
     roomId: string,
     titles: string[],
+    allocatedIds?: string[],
   ): Promise<{ stories: Story[]; activeStoryTitle: string | null }> {
     this.assertActive();
 
@@ -287,7 +318,7 @@ export class RoomSession extends DurableObject<Env> {
     const nowIso = new Date().toISOString();
 
     const created: Story[] = titles.map((title, index) => {
-      const id = crypto.randomUUID();
+      const id = allocatedIds?.[index] ?? crypto.randomUUID();
       const trimmedTitle = title.trim();
       const sortOrder = nextSortOrder + index;
 
@@ -502,7 +533,8 @@ export class RoomSession extends DurableObject<Env> {
     };
   }
 
-  async completeStory(storyId: string): Promise<{
+  async completeStory(storyId: string, actor: string, estimate?: number | null): Promise<{
+    finalEstimate: number | null;
     votes: VotesMap;
     average: number | null;
     voteCount: number;
@@ -516,6 +548,8 @@ export class RoomSession extends DurableObject<Env> {
       throw new Error("Only voted stories can be completed.");
     }
 
+    const finalEstimate = estimate === undefined ? story.voteAverage : estimate;
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO meta VALUES (?, ?)", `completedBy:${storyId}`, actor);
     const votes = this.readVotes(storyId);
     const nowIso = new Date().toISOString();
 
@@ -523,7 +557,7 @@ export class RoomSession extends DurableObject<Env> {
       `UPDATE stories
        SET status = 'completed', final_estimate = ?, updated_at = ?
        WHERE id = ?`,
-      story.voteAverage,
+      finalEstimate,
       nowIso,
       storyId,
     );
@@ -533,6 +567,7 @@ export class RoomSession extends DurableObject<Env> {
 
     return {
       votes,
+      finalEstimate,
       average: story.voteAverage,
       voteCount: story.voteCount,
       activeStoryTitle: null,

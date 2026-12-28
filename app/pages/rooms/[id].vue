@@ -185,6 +185,17 @@ const {
     removeStoryLocally,
 } = useRoomStories(roomId, realtime, hasJoinedRoom);
 
+const storyLinks = ref<Record<string, string>>({});
+watch([roomId, hasJoinedRoom, () => user.value?.id, () => stories.value.map(s => s.id).join(",")],
+    async ([id, joined, viewer, ids], _, onCleanup) => {
+        let current = true;
+        onCleanup(() => { current = false; });
+        storyLinks.value = {};
+        if (!joined || !viewer || !ids || user.value?.isAnonymous) return;
+        const links = await $fetch<Record<string, string>>(`/api/rooms/${id}/links`).catch(() => ({}));
+        if (current) storyLinks.value = links;
+    }, { immediate: true });
+
 const { votes, selectedCard, selectCard, voteError } = useRoomVotes(
     roomId,
     realtime,
@@ -551,6 +562,7 @@ watch(stories, (nextStories) => {
                 </section>
 
                 <RoomStoriesPanel
+                    :links="storyLinks"
                     :stories="stories"
                     :can-manage="canEdit"
                     @new-story="isNewStoryModalOpen = true"
@@ -606,6 +618,7 @@ watch(stories, (nextStories) => {
         <RoomStoryCompleteModal
             v-model="isStoryCompleteModalOpen"
             :story="activeStory ?? null"
+            :cards="room?.cardValues ?? DEFAULT_CARD_VALUES"
             @confirm="completeStory"
         />
 

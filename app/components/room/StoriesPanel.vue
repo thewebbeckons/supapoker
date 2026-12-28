@@ -3,6 +3,7 @@ import type { Story } from '~/types/room'
 
 const props = defineProps<{
     stories: Story[]
+    links?: Record<string, string>
     canManage?: boolean
 }>()
 
@@ -88,7 +89,8 @@ function statusIcon(status: Story['status']) {
             <template v-else>
                 <div v-for="story in visibleStories" :key="story.id" class="story-row" :class="{ current: ['active', 'voting', 'voted'].includes(story.status) }">
                     <UIcon :name="statusIcon(story.status)" class="story-icon" aria-hidden="true" />
-                    <span class="story-title">{{ story.title }}</span>
+                    <NuxtLink v-if="links?.[story.id]" :to="links[story.id]" class="story-title underline underline-offset-4">{{ story.title }}</NuxtLink>
+                    <span v-else class="story-title">{{ story.title }}</span>
                     <span class="story-status">{{ story.status }}</span>
                     <div class="story-actions">
                         <UTooltip v-if="canManage && !['active', 'voting', 'voted', 'completed'].includes(story.status)" text="Set active">

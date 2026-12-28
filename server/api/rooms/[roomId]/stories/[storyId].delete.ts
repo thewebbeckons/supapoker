@@ -12,5 +12,6 @@ export default defineEventHandler(async (event) => {
     });
 
   scheduleRoomSummaryUpdate(event, roomId, { activeStoryTitle: result.activeStoryTitle });
+  await syncLinkedStory(event, roomId, storyId);
   return { ok: true };
 });

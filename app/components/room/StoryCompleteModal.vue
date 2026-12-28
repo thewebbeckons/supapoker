@@ -1,53 +1,36 @@
-<script lang="ts" setup>
-const props = defineProps<{
-    modelValue: boolean
-    story: {
-        id: string
-        title: string
-    } | null
-}>()
+<script setup lang="ts">
+import type { Story } from "~/types/room";
+import { nearestEstimate } from "../poker/estimate";
 
-const emit = defineEmits<{
-    (e: 'update:modelValue', value: boolean): void
-    (e: 'confirm'): void
-}>()
+const props = defineProps<{ story: Story | null; cards: string[] }>();
+const open = defineModel<boolean>();
+const emit = defineEmits<{ confirm: [estimate: number | null] }>();
+const estimate = ref("");
 
-const isOpen = computed({
-    get: () => props.modelValue,
-    set: (value) => emit('update:modelValue', value)
-})
+watch([open, () => props.story?.id], () => {
+  estimate.value = String(nearestEstimate(props.story?.voteAverage ?? null, props.cards) ?? "");
+});
 
 function confirm() {
-    emit('confirm')
-    isOpen.value = false
+  emit("confirm", estimate.value === "" ? null : Number(estimate.value));
+  open.value = false;
 }
 </script>
 
 <template>
-    <UModal v-model:open="isOpen" title="Complete Story"
-        description="Are you sure you want to complete this story?" :ui="{ content: 'sm:max-w-md' }">
-        <template #body>
-            <div class="flex flex-col gap-4">
-                <div
-                    class="p-4 bg-amber-50 dark:bg-amber-950/50 rounded-lg border border-amber-200 dark:border-amber-900">
-                    <div class="flex items-start gap-3">
-                        <UIcon name="i-lucide-alert-triangle" class="w-5 h-5 text-amber-500 mt-0.5" />
-                        <div>
-                            <h3 class="text-sm font-medium text-amber-800 dark:text-amber-200">This action is
-                                irreversible</h3>
-                            <p class="text-sm text-amber-600 dark:text-amber-300 mt-1">
-                                Completing <strong>{{ story?.title }}</strong> will lock it. You won't be able to
-                                re-activate or edit it afterwards.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex justify-end gap-2">
-                    <UButton label="Cancel" color="neutral" variant="ghost" @click="isOpen = false" />
-                    <UButton label="Complete Story" color="success" icon="i-lucide-check-circle" @click="confirm" />
-                </div>
-            </div>
-        </template>
-    </UModal>
+  <UModal v-model:open="open" title="Complete story" description="Completed stories can’t be edited or activated again.">
+    <template #body>
+      <form class="space-y-5" @submit.prevent="confirm">
+        <p class="wrap-anywhere">{{ story?.title }}</p>
+        <p v-if="story?.voteAverage != null" class="text-sm text-muted">Vote average {{ story.voteAverage }}</p>
+        <UFormField label="Final estimate" help="Leave blank to complete without an estimate.">
+          <UInput v-model="estimate" type="number" min="0" step="any" class="w-full" />
+        </UFormField>
+        <div class="flex justify-end gap-2">
+          <UButton label="Cancel" color="neutral" variant="ghost" @click="open = false" />
+          <UButton label="Complete story" type="submit" />
+        </div>
+      </form>
+    </template>
+  </UModal>
 </template>

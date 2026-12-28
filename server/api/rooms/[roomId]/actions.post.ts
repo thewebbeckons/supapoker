@@ -4,7 +4,7 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setActive"), storyId: z.string() }),
   z.object({ type: z.literal("startVote"), storyId: z.string() }),
   z.object({ type: z.literal("stopVote"), storyId: z.string() }),
-  z.object({ type: z.literal("completeStory"), storyId: z.string() }),
+  z.object({ type: z.literal("completeStory"), storyId: z.string(), estimate: z.number().finite().nonnegative().nullable().optional() }),
   z.object({ type: z.literal("poke") }),
 ]);
 
@@ -62,17 +62,18 @@ export default defineEventHandler(async (event) => {
     };
   }
 
-  const result = await stub.completeStory(body.storyId).catch((error: unknown) => {
+  const result = await stub.completeStory(body.storyId, user.id, body.estimate).catch((error: unknown) => {
     throw toRoomSessionHttpError(error);
   });
   scheduleRoomSummaryUpdate(event, roomId, { activeStoryTitle: result.activeStoryTitle });
+  await syncLinkedStory(event, roomId, body.storyId);
   captureServerEvent(event, {
     distinctId: user.id,
     event: "server_story_completed",
     properties: {
       room_id: roomId,
       story_id: body.storyId,
-      final_estimate: result.average,
+      final_estimate: result.finalEstimate,
       vote_count: result.voteCount,
     },
   });

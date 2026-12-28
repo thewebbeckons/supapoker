@@ -58,6 +58,7 @@ export function useRoomStories(
     type: StoryActionType,
     storyId: string,
     optimisticStatus: StoryStatus,
+    estimate?: number | null,
   ) {
     if (pendingStoryAction.value) return;
 
@@ -72,7 +73,7 @@ export function useRoomStories(
     try {
       await $fetch(`/api/rooms/${toValue(roomId)}/actions`, {
         method: "POST",
-        body: { type, storyId },
+        body: { type, storyId, estimate },
       });
       if (!realtime.isConnected.value) await refreshStories();
     } catch (error: any) {
@@ -104,9 +105,9 @@ export function useRoomStories(
     await runAction("stopVote", activeStory.value.id, "voted");
   }
 
-  async function completeStory() {
+  async function completeStory(estimate: number | null) {
     if (!activeStory.value || isStoryActionPending.value) return;
-    await runAction("completeStory", activeStory.value.id, "completed");
+    await runAction("completeStory", activeStory.value.id, "completed", estimate);
   }
 
   function updateStoryLocally(id: string, updates: Partial<Story>) {
