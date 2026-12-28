@@ -14,7 +14,7 @@ interface CloudflareEnv extends AppEnv {
   NUXT_PUBLIC_SITE_URL?: string;
 }
 
-const ROOM_SOCKET_PATH = /^\/api\/rooms\/([^/]+)\/socket\/?$/;
+const ROOM_SOCKET_PATH = /^\/api\/workspaces\/[^/]+\/poker\/socket\/?$/;
 const WEBSOCKET_HEADERS = [
   "connection",
   "upgrade",
@@ -66,27 +66,19 @@ const handler = {
       return new Response("Room realtime binding is not configured.", { status: 500 });
     }
 
-    let roomId: string;
-    try {
-      roomId = decodeURIComponent(socketMatch[1]);
-    } catch {
-      return new Response("Invalid room identifier.", { status: 400 });
-    }
-
     try {
       const authResponse = await authorizeRoomSocket(request, env, context);
       if (!authResponse.ok) return authResponse;
 
       const bootstrap: unknown = await authResponse.json();
-      if (!isRoomSocketBootstrap(bootstrap) || bootstrap.metadata.room?.id !== roomId) {
+      if (!isRoomSocketBootstrap(bootstrap) || !bootstrap.metadata.room?.id) {
         console.error(JSON.stringify({
           message: "invalid room socket bootstrap",
-          roomId,
         }));
         return new Response("Unable to initialize room connection.", { status: 500 });
       }
 
-      const stub = env.ROOM_SESSION.getByName(roomId);
+      const stub = env.ROOM_SESSION.getByName(bootstrap.metadata.room.id);
       await stub.commitMetadataSync(bootstrap.syncSequence, bootstrap.metadata);
 
       const headers = new Headers(request.headers);
@@ -95,7 +87,6 @@ const handler = {
     } catch (error) {
       console.error(JSON.stringify({
         message: "room websocket upgrade failed",
-        roomId,
         error: error instanceof Error ? error.message : String(error),
       }));
       return new Response("Unable to connect to room realtime.", { status: 500 });

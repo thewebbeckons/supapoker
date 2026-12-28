@@ -17,8 +17,6 @@ import {
 const room = {
   id: "room-1",
   name: "Realtime room",
-  description: null,
-  adminUserId: "admin-1",
   cardDeckId: "modified-fibonacci" as const,
   cardValues: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100", "?", "☕"],
   activeStoryTitle: "Estimate realtime",
@@ -44,13 +42,11 @@ const story = {
   updated_at: "2026-07-11T12:00:00.000Z",
 };
 
-const guestPlayer = {
-  id: "guest-1",
-  name: "Guest Player",
-  avatar: "/guest.png",
-  isModerator: false,
+const thirdPlayer = {
+  id: "third-1",
+  name: "Third player",
+  avatar: "/third.png",
   isOnline: true,
-  isAnonymous: true,
 };
 
 const players = [
@@ -58,19 +54,15 @@ const players = [
     id: "admin-1",
     name: "Admin",
     avatar: "/admin.png",
-    isModerator: true,
     isOnline: true,
-    isAnonymous: false,
   },
   {
     id: "user-1",
     name: "User",
     avatar: "/user.png",
-    isModerator: false,
     isOnline: true,
-    isAnonymous: false,
   },
-  guestPlayer,
+  thirdPlayer,
 ];
 
 test("connection user encoding safely round-trips unicode", () => {
@@ -148,8 +140,8 @@ test("the client parser accepts typed snapshots and rejects malformed frames", (
     assert.equal(snapshot.revision, 7);
     assert.equal(snapshot.players.every(player => player.isOnline), true);
     assert.deepEqual(
-      snapshot.players.find(player => player.id === guestPlayer.id),
-      guestPlayer,
+      snapshot.players.find(player => player.id === thirdPlayer.id),
+      thirdPlayer,
     );
   }
 
