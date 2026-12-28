@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { Account, Invite, InviteWorkspace } from "#shared/types/planning";
-import { ACCOUNT_ROLES, WORKSPACE_ROLES, type AccountRole, type WorkspaceRole } from "#shared/utils/planning";
+import { ACCOUNT_ROLES, WORKSPACE_ROLE_LABELS, WORKSPACE_ROLES, type AccountRole, type WorkspaceRole } from "#shared/utils/planning";
 
 definePageMeta({ middleware: ["registered-auth", "admin"] });
 useHead({ title: "People · SupaPoker" });
 
-const NO_ACCESS = "no access";
+const NO_ACCESS = "none";
 const toast = useToast();
 const { user, organizationName, refresh: refreshSession } = useCurrentUser();
 const { data: workspaces } = useWorkspaces();
@@ -21,7 +21,10 @@ const link = ref<{ title: string; description: string; url: string } | null>(nul
 const linkPanel = useTemplateRef<HTMLElement>("linkPanel");
 
 const roleItems = ACCOUNT_ROLES.map(value => ({ label: value === "admin" ? "Admin" : "Member", value }));
-const accessItems = [NO_ACCESS, ...WORKSPACE_ROLES];
+const accessItems = [
+  { label: "No access", value: NO_ACCESS },
+  ...WORKSPACE_ROLES.map(value => ({ label: WORKSPACE_ROLE_LABELS[value], value })),
+];
 const accessList = computed<InviteWorkspace[]>(() =>
   Object.entries(access.value).map(([workspaceId, workspaceRole]) => ({ workspaceId, role: workspaceRole })));
 
@@ -108,7 +111,7 @@ function rename() {
 
 function accessSummary(person: Account) {
   if (person.role === "admin") return "Admin of every workspace";
-  return person.workspaces.map(entry => `${entry.name} (${entry.role})`).join(", ") || "No workspace access";
+  return person.workspaces.map(entry => `${entry.name} (${WORKSPACE_ROLE_LABELS[entry.role].toLowerCase()})`).join(", ") || "No workspace access";
 }
 
 function personMenu(person: Account) {
@@ -167,8 +170,7 @@ function personMenu(person: Account) {
               :model-value="access[workspace.id] ?? NO_ACCESS"
               :items="accessItems"
               :aria-label="`Access to ${workspace.name}`"
-              class="w-36 shrink-0 capitalize"
-              :ui="{ item: 'capitalize' }"
+              class="w-36 shrink-0"
               @update:model-value="setAccess(workspace.id, $event)"
             />
           </div>

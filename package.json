@@ -53,5 +53,8 @@
     "vue-tsc": "^3.3.5",
     "wrangler": "^4.107.0"
   },
+  "engines": {
+    "node": ">=22.18"
+  },
   "packageManager": "pnpm@11.9.0"
 }

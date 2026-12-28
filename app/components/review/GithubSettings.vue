@@ -24,7 +24,6 @@ async function generate() {
 
 <template>
   <section class="min-w-0 space-y-3 text-sm">
-    <h2 class="text-base font-medium">GitHub webhooks</h2>
     <p v-if="error" role="alert">Could not load webhook settings.</p>
     <p v-else-if="!data" role="status">Loading webhook settings…</p>
     <template v-if="data || secret">

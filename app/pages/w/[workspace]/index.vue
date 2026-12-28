@@ -238,9 +238,11 @@ function onProjectCreated() {
           color="neutral"
           variant="outline"
           icon="i-lucide-sliders-horizontal"
-          label="Customize"
+          aria-label="Customize dashboard"
           @click="customizeOpen = true"
-        />
+        >
+          <span class="hidden sm:inline">Customize</span>
+        </UButton>
 
         <UButton
           v-if="!dashboard || dashboard.totalWorkspaceProjects > 0"

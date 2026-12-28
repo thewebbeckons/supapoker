@@ -12,6 +12,12 @@ export type AccountRole = (typeof ACCOUNT_ROLES)[number];
 export const WORKSPACE_ROLES = ["admin", "member", "requester"] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
+export const WORKSPACE_ROLE_LABELS: Record<WorkspaceRole, string> = {
+  admin: "Admin",
+  member: "Member",
+  requester: "Requester",
+};
+
 /** Higher outranks lower. `requester` can submit and follow requests only. */
 const ROLE_RANK: Record<WorkspaceRole, number> = { requester: 0, member: 1, admin: 2 };
 

@@ -83,7 +83,11 @@ function move(source: string, target?: WorkItem) {
         :class="{ 'opacity-50': dragging === item.id }"
         :draggable="!busy" @dragstart="dragging = item.id; $event.dataTransfer?.setData('text/plain', item.ref)"
         @dragend="dragging = ''" @dragover.prevent @drop.prevent="move(dragging, item)">
-        <input v-model="selected" type="checkbox" :value="item.id" :aria-label="'Select ' + item.ref" />
+        <UCheckbox
+          :model-value="selected.includes(item.id)"
+          :aria-label="'Select ' + item.ref"
+          @update:model-value="selected = $event ? [...selected, item.id] : selected.filter(id => id !== item.id)"
+        />
         <WorkTypeIcon :type="item.type" />
         <button class="flex min-w-0 flex-1 basis-3/4 items-baseline gap-2 text-left hover:underline lg:basis-0" @click="open(item.number)">
           <span class="font-mono text-xs whitespace-nowrap text-muted">{{ item.ref }}</span>

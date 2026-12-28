@@ -94,28 +94,6 @@ const rangeLabel = computed(() =>
     : "",
 );
 
-const maxProjectSeconds = computed(() =>
-  Math.max(1, ...(props.report?.byProject.map(row => row.totalSeconds) ?? [1])),
-);
-
-const maxPersonSeconds = computed(() =>
-  Math.max(1, ...(props.report?.byPerson.map(row => row.totalSeconds) ?? [1])),
-);
-
-const maxItemSeconds = computed(() => {
-  const values = props.report?.byItem.map(row => row.totalSeconds) ?? [];
-  if (props.report?.withoutItem.totalSeconds) {
-    values.push(props.report.withoutItem.totalSeconds);
-  }
-  return Math.max(1, ...values);
-});
-
-function barWidthPercent(seconds: number, maxSeconds: number): string {
-  if (seconds <= 0 || maxSeconds <= 0) return "0%";
-  const pct = Math.max(2, Math.round((seconds / maxSeconds) * 100));
-  return `${Math.min(100, pct)}%`;
-}
-
 function sharePercent(seconds: number): string {
   const total = props.report?.totalSeconds ?? 0;
   if (total <= 0) return "0%";
@@ -319,7 +297,7 @@ function formatDecimalHours(seconds: number): string {
             <div class="mt-2 h-1.5 w-full bg-elevated" aria-hidden="true">
               <div
                 class="h-full bg-signal-500 transition-[width] duration-200"
-                :style="{ width: barWidthPercent(bucket.totalSeconds, maxProjectSeconds) }"
+                :style="{ width: sharePercent(bucket.totalSeconds) }"
               />
             </div>
           </li>
@@ -353,7 +331,7 @@ function formatDecimalHours(seconds: number): string {
             <div class="mt-2 h-1.5 w-full bg-elevated" aria-hidden="true">
               <div
                 class="h-full bg-signal-500 transition-[width] duration-200"
-                :style="{ width: barWidthPercent(bucket.totalSeconds, maxPersonSeconds) }"
+                :style="{ width: sharePercent(bucket.totalSeconds) }"
               />
             </div>
           </li>
@@ -396,7 +374,7 @@ function formatDecimalHours(seconds: number): string {
             <div class="mt-2 h-1.5 w-full bg-elevated" aria-hidden="true">
               <div
                 class="h-full bg-signal-500 transition-[width] duration-200"
-                :style="{ width: barWidthPercent(bucket.totalSeconds, maxItemSeconds) }"
+                :style="{ width: sharePercent(bucket.totalSeconds) }"
               />
             </div>
           </li>
@@ -415,7 +393,7 @@ function formatDecimalHours(seconds: number): string {
             <div class="mt-2 h-1.5 w-full bg-elevated" aria-hidden="true">
               <div
                 class="h-full bg-signal-500/50 transition-[width] duration-200"
-                :style="{ width: barWidthPercent(report.withoutItem.totalSeconds, maxItemSeconds) }"
+                :style="{ width: sharePercent(report.withoutItem.totalSeconds) }"
               />
             </div>
           </li>

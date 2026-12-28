@@ -71,7 +71,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", shortcut));
     <UProgress v-if="status === 'pending' && !data.length" />
     <p v-else-if="error" role="alert">Could not load triage. <UButton color="neutral" variant="outline" label="Retry" @click="refresh()" /></p>
     <div v-else-if="current && fields" class="grid items-start border border-default lg:grid-cols-[minmax(16rem,35%)_1fr]">
-      <nav ref="list" aria-label="Requests" class="max-h-48 divide-y divide-default overflow-auto border-b border-default lg:max-h-[75dvh] lg:border-r lg:border-b-0">
+      <nav ref="list" aria-label="Requests" class="max-h-48 divide-y divide-default overflow-auto border-b border-default lg:max-h-[75dvh] lg:border-b-0">
         <button v-for="(item, i) in data" :key="item.id" :disabled="saving" :aria-current="current.id === item.id"
           class="block w-full space-y-1 border-l-2 border-transparent p-3 text-left text-sm hover:bg-elevated focus-visible:-outline-offset-2 aria-current:border-primary aria-current:bg-elevated"
           @click="select(i)">
@@ -79,7 +79,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", shortcut));
           <span class="block truncate">{{ item.title }}</span>
         </button>
       </nav>
-      <section class="min-w-0 space-y-5 p-4 lg:p-6">
+      <section class="min-w-0 space-y-5 border-default p-4 lg:border-l lg:p-6">
         <div aria-live="polite">
           <UButton color="neutral" variant="ghost" class="font-mono" :label="current.ref" trailing-icon="i-lucide-arrow-up-right" @click="open(current.number)" />
           <h2 class="text-xl font-medium whitespace-pre-wrap text-highlighted wrap-anywhere">{{ current.title }}</h2>

@@ -85,6 +85,8 @@ export function useRoomRealtime(
   }
 
   async function leaveRoom() {
+    // The workspace is gone, or access to it is.
+    await refreshNuxtData("workspaces");
     await navigateTo("/");
   }
 

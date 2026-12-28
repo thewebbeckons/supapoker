@@ -23,7 +23,7 @@ const { data, error, refresh, status } = useFetch<{ requests: PullRequest[]; bra
       </a>
       <p v-if="!data.requests.length" class="text-muted">No linked pull requests yet.</p>
       <p>Suggested branch</p>
-      <ReviewCopy label="branch name" :value="data.branch" />
+      <AppCopyField label="branch name" :value="data.branch" />
     </template>
   </section>
 </template>

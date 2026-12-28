@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { WORKSPACE_ROLES, type WorkspaceRole } from "#shared/utils/planning";
+import { WORKSPACE_ROLE_LABELS, WORKSPACE_ROLES, type WorkspaceRole } from "#shared/utils/planning";
 
 import type { Person } from "#shared/types/planning";
 
@@ -12,7 +12,7 @@ const confirmation = ref("");
 const busy = ref(false);
 const toast = useToast();
 const { user } = useCurrentUser();
-const roles = [...WORKSPACE_ROLES];
+const roles = WORKSPACE_ROLES.map(value => ({ label: WORKSPACE_ROLE_LABELS[value], value }));
 const { data: candidateList, error: candidatesError, refresh: reloadCandidates } = useFetch<Person[]>(
   () => api("candidates"),
   { default: () => [], immediate: can("admin") },
@@ -146,7 +146,7 @@ function deleteWorkspace() {
                 @click="remove(member.id, member.name)"
               />
             </template>
-            <span v-else class="text-muted">{{ member.isAccountAdmin ? "Admin of every workspace" : member.role }}</span>
+            <span v-else class="text-muted">{{ member.isAccountAdmin ? "Admin of every workspace" : WORKSPACE_ROLE_LABELS[member.role] }}</span>
           </li>
         </ul>
       </section>

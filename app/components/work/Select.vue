@@ -1,13 +1,23 @@
 <script setup lang="ts" generic="T extends string | null">
-defineProps<{ label: string; options: { value: T; label: string }[] }>();
+const { label, options } = defineProps<{ label: string; options: { value: T; label: string }[] }>();
 const value = defineModel<T>({ required: true });
+
+// Options can be null ("All projects"), which USelect doesn't accept as a value.
+const items = computed(() => options.map((option, index) => ({ label: option.label, value: index })));
+const selected = computed({
+  get: () => {
+    const index = options.findIndex(option => option.value === value.value);
+    return index < 0 ? undefined : index;
+  },
+  set: (index) => {
+    const option = index === undefined ? undefined : options[index];
+    if (option) value.value = option.value;
+  },
+});
 </script>
 
 <template>
-  <label class="grid min-w-0 gap-1 text-sm text-muted">
-    {{ label }}
-    <select v-model="value" class="h-9 w-full min-w-0 truncate border border-default bg-default px-2 text-highlighted focus-visible:outline-2 focus-visible:outline-primary">
-      <option v-for="option in options" :key="option.value ?? ''" :value="option.value">{{ option.label }}</option>
-    </select>
-  </label>
+  <UFormField :label="label" class="min-w-0">
+    <USelect v-model="selected" :items="items" class="w-full" />
+  </UFormField>
 </template>
