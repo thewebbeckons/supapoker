@@ -55,6 +55,18 @@ export default defineEventHandler(async (event) => {
       )),
   );
 
+  // Catches anything added to the sprint since it was read above.
+  itemUpdateStatements.push(
+    db
+      .update(schema.workItems)
+      .set({ status: "backlog", sprintId: null, completedAt: null, updatedAt: now })
+      .where(and(
+        eq(schema.workItems.workspaceId, workspace.id),
+        eq(schema.workItems.sprintId, sprint.id),
+        sql`exists (select 1 from ${schema.sprints} where ${schema.sprints.id} = ${sprint.id} and ${schema.sprints.status} = 'planned')`,
+      )),
+  );
+
   const deleteStatement = db
     .delete(schema.sprints)
     .where(and(

@@ -136,6 +136,20 @@ export default defineEventHandler(async (event): Promise<CompleteSprintResponse>
     );
   }
 
+  // Catches anything pulled into the sprint since it was read above, so no item
+  // is left behind on a closed sprint.
+  itemUpdateStatements.push(
+    db
+      .update(schema.workItems)
+      .set({ status: targetSprintId ? "todo" : "backlog", sprintId: targetSprintId, updatedAt: now })
+      .where(and(
+        eq(schema.workItems.workspaceId, workspace.id),
+        eq(schema.workItems.sprintId, sprint.id),
+        ne(schema.workItems.status, "done"),
+        activeSprintGuard,
+      )),
+  );
+
   const completeSprintStatement = db
     .update(schema.sprints)
     .set({
