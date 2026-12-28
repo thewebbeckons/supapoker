@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const user = await requireRegisteredAppUser(event);
+  const user = await requireAppUser(event);
   const profile = await ensureProfileForUser({
     id: user.id,
     email: user.email,

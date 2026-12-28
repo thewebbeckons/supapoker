@@ -63,7 +63,7 @@ function getQueryRedirectPath(): string | null {
 }
 
 function getPostAuthPath(): string {
-  return getQueryRedirectPath() ?? "/rooms";
+  return getQueryRedirectPath() ?? HOME_PATH;
 }
 
 async function onSubmit(payload: FormSubmitEvent<Schema>) {
@@ -113,7 +113,7 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
 }
 
 watch(user, async () => {
-  if (user.value && !user.value.isAnonymous && !hasRedirected.value) {
+  if (user.value && !hasRedirected.value) {
     hasRedirected.value = true;
     await navigateTo(getPostAuthPath());
   }

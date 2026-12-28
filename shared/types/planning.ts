@@ -1,5 +1,6 @@
 import type {
   ChecksState,
+  OrganizationRole,
   ProjectHealth,
   ProjectKind,
   ProjectStatus,
@@ -15,12 +16,36 @@ import type {
 
 /** API shapes. Timestamps are ISO strings; `*On`/`*Date` are `YYYY-MM-DD`. */
 
+export interface OrganizationRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface Organization extends OrganizationRef {
+  /** The caller's own role. */
+  role: OrganizationRole;
+}
+
+export interface OrganizationMember extends Person {
+  email: string;
+  role: OrganizationRole;
+  joinedAt: string;
+  workspaces: { id: string; name: string; role: WorkspaceRole }[];
+}
+
+export interface InviteWorkspace {
+  workspaceId: string;
+  role: WorkspaceRole;
+}
+
 export interface Workspace {
   id: string;
   name: string;
   slug: string;
   itemPrefix: string;
-  /** The caller's own role. */
+  organization: OrganizationRef;
+  /** The caller's effective role. */
   role: WorkspaceRole;
 }
 
@@ -99,7 +124,6 @@ export interface WorkItem {
   assignee: Person | null;
   estimate: number | null;
   declineReason: string | null;
-  pokerRoomId: string | null;
   pokerStoryId: string | null;
   createdAt: string;
   updatedAt: string;

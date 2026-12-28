@@ -3,8 +3,6 @@ definePageMeta({
   middleware: ['redirect-authenticated']
 })
 
-const isGuestRoomModalOpen = ref(false)
-
 useSeoMeta({
   title: 'SupaPoker — Planning poker without the ceremony',
   description: 'A fast, real-time planning poker room for focused agile teams.'
@@ -80,7 +78,7 @@ const features = [
             color="primary"
             trailing-icon="i-lucide-arrow-right"
             class="landing-primary-button"
-            @click="isGuestRoomModalOpen = true"
+            to="/signup"
           >
             Start planning free
           </UButton>
@@ -136,13 +134,11 @@ const features = [
         color="primary"
         trailing-icon="i-lucide-arrow-right"
         class="landing-primary-button"
-        @click="isGuestRoomModalOpen = true"
+        to="/signup"
       >
         Create your first room
       </UButton>
     </section>
-
-    <LandingGuestRoomModal v-model="isGuestRoomModalOpen" />
   </div>
 </template>
 
