@@ -3,123 +3,14 @@ import { useLogger } from "evlog";
 import type { H3Event } from "h3";
 import { db, schema } from "hub:db";
 
-const GUEST_ACTIVITY_TOUCH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const STALE_GUEST_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 100;
 
-export function isAnonymousAppUser(user: { isAnonymous?: boolean | null }) {
-  return user.isAnonymous === true;
-}
-
-export async function getGuestOwnedRoomId(userId: string) {
-  const ownership = await db.query.guestRoomOwnerships.findFirst({
-    where: eq(schema.guestRoomOwnerships.userId, userId),
-  });
-  return ownership?.roomId ?? null;
-}
-
-export async function resolveGuestDisplayName(userId: string, requestedName?: string) {
-  if (requestedName) return requestedName;
-
-  const profile = await db.query.profiles.findFirst({
-    where: eq(schema.profiles.userId, userId),
-  });
-  return profile?.name ?? null;
-}
-
-export async function touchGuestActivity(user: { id: string; isAnonymous?: boolean | null }) {
-  if (!isAnonymousAppUser(user)) return;
-
-  const now = new Date();
-  const touchBefore = new Date(now.getTime() - GUEST_ACTIVITY_TOUCH_INTERVAL_MS);
-  await db
-    .update(schema.profiles)
-    .set({ lastActiveAt: now, updatedAt: now })
-    .where(and(
-      eq(schema.profiles.userId, user.id),
-      or(isNull(schema.profiles.lastActiveAt), lt(schema.profiles.lastActiveAt, touchBefore)),
-    ));
-}
-
-export async function linkAnonymousAppData(
-  event: H3Event,
-  anonymousUserId: string,
-  permanentUserId: string,
-) {
-  if (anonymousUserId === permanentUserId) return;
-
-  const [profile, participants, ownedRoom] = await Promise.all([
-    db.query.profiles.findFirst({ where: eq(schema.profiles.userId, anonymousUserId) }),
-    db.select().from(schema.roomParticipants).where(eq(schema.roomParticipants.userId, anonymousUserId)),
-    db.query.guestRoomOwnerships.findFirst({
-      where: eq(schema.guestRoomOwnerships.userId, anonymousUserId),
-    }),
-  ]);
-
-  const affectedRoomIds = new Set(participants.map(participant => participant.roomId));
-  if (ownedRoom) affectedRoomIds.add(ownedRoom.roomId);
-
-  const statements: any[] = [];
-
-  if (profile) {
-    statements.push(
-      db.insert(schema.profiles).values({
-        userId: permanentUserId,
-        name: profile.name,
-        avatarPath: profile.avatarPath,
-        lastActiveAt: null,
-        createdAt: profile.createdAt,
-        updatedAt: new Date(),
-      }).onConflictDoNothing(),
-    );
-  }
-
-  for (const participant of participants) {
-    statements.push(
-      db.insert(schema.roomParticipants).values({
-        roomId: participant.roomId,
-        userId: permanentUserId,
-        joinedAt: participant.joinedAt,
-      }).onConflictDoNothing(),
-    );
-  }
-
-  if (ownedRoom) {
-    statements.push(
-      db.update(schema.rooms)
-        .set({ adminUserId: permanentUserId, updatedAt: new Date() })
-        .where(and(
-          eq(schema.rooms.id, ownedRoom.roomId),
-          eq(schema.rooms.adminUserId, anonymousUserId),
-        )),
-    );
-  }
-
-  statements.push(
-    db.delete(schema.roomParticipants).where(eq(schema.roomParticipants.userId, anonymousUserId)),
-    db.delete(schema.profiles).where(eq(schema.profiles.userId, anonymousUserId)),
-    db.delete(schema.guestRoomOwnerships).where(eq(schema.guestRoomOwnerships.userId, anonymousUserId)),
-  );
-
-  await db.batch(statements as [any, ...any[]]);
-
-  // D1 is committed at this point. A room that fails to update its realtime
-  // state (deleted meanwhile, transient DO error) must not abort the link, or
-  // better-auth would keep the anonymous user around.
-  const log = useLogger(event);
-  await Promise.all([...affectedRoomIds].map(async (roomId) => {
-    try {
-      await getRoomSessionStub(event, roomId).transferUserIdentity(anonymousUserId, permanentUserId);
-      await syncRoomSession(event, roomId);
-    } catch (error) {
-      log.error(error instanceof Error ? error : String(error), {
-        operation: "guest.link.realtime-transfer",
-        roomId,
-      });
-    }
-  }));
-}
-
+/**
+ * Guests can no longer be created. This keeps the promise in the privacy policy
+ * by deleting the remaining ones after 30 days; once none are left, this file,
+ * its maintenance route, and the cron trigger can all go.
+ */
 export async function cleanupStaleGuests(event: H3Event) {
   const log = useLogger(event);
   const now = new Date();

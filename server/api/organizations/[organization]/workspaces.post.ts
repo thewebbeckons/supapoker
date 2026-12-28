@@ -1,6 +1,6 @@
 import { db, schema } from "hub:db";
 import { z } from "zod";
-import { slugify } from "#shared/utils/planning";
+import { DEFAULT_CARD_VALUES } from "~/utils/card-decks";
 
 const createWorkspaceSchema = z.object({
   name: z.string().trim().min(2).max(60),
@@ -8,23 +8,23 @@ const createWorkspaceSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const user = await requireRegisteredAppUser(event);
+  const { user, organization } = await requireOrganization(event, "admin");
   const body = await readValidatedBody(event, createWorkspaceSchema.parse);
   const id = crypto.randomUUID();
-  // The suffix keeps slugs unique without revealing which names are taken.
-  const slug = `${slugify(body.name) || "workspace"}-${id.slice(0, 6)}`;
 
   const [rows] = await db.batch([
     db.insert(schema.workspaces).values({
       id,
+      organizationId: organization.id,
       name: body.name,
-      slug,
+      slug: uniqueSlug(body.name, id, "workspace"),
       itemPrefix: body.itemPrefix,
       createdByUserId: user.id,
     }).returning(),
-    db.insert(schema.workspaceMembers).values({ workspaceId: id, userId: user.id, role: "owner" }),
+    db.insert(schema.pokerTables).values({ workspaceId: id, cardValues: DEFAULT_CARD_VALUES }),
+    db.insert(schema.workspaceMembers).values({ workspaceId: id, userId: user.id, role: "admin" }),
   ]);
 
   setResponseStatus(event, 201);
-  return mapWorkspace(rows[0]!, "owner");
+  return mapWorkspace(rows[0]!, organization, "admin");
 });

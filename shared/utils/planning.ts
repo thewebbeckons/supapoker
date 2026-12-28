@@ -6,11 +6,31 @@
  * load it directly.
  */
 
-export const WORKSPACE_ROLES = ["owner", "admin", "member", "requester"] as const;
+export const ORGANIZATION_ROLES = ["owner", "admin", "member"] as const;
+export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
+
+const ORGANIZATION_ROLE_RANK: Record<OrganizationRole, number> = { member: 0, admin: 1, owner: 2 };
+
+export function hasOrganizationRole(role: OrganizationRole, minimum: OrganizationRole) {
+  return ORGANIZATION_ROLE_RANK[role] >= ORGANIZATION_ROLE_RANK[minimum];
+}
+
+export const WORKSPACE_ROLES = ["admin", "member", "requester"] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
 /** Higher outranks lower. `requester` can submit and follow requests only. */
-const ROLE_RANK: Record<WorkspaceRole, number> = { requester: 0, member: 1, admin: 2, owner: 3 };
+const ROLE_RANK: Record<WorkspaceRole, number> = { requester: 0, member: 1, admin: 2 };
+
+/**
+ * A person's role in a workspace. Organization owners and admins run every
+ * workspace; everyone else needs to have been added. Null means no access.
+ */
+export function effectiveWorkspaceRole(
+  organizationRole: OrganizationRole,
+  workspaceRole: WorkspaceRole | null,
+): WorkspaceRole | null {
+  return hasOrganizationRole(organizationRole, "admin") ? "admin" : workspaceRole;
+}
 
 export function hasWorkspaceRole(role: WorkspaceRole, minimum: WorkspaceRole) {
   return ROLE_RANK[role] >= ROLE_RANK[minimum];

@@ -3,7 +3,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (!ready.value) await refresh();
 
-  if (!user.value || user.value.isAnonymous) {
+  if (!user.value) {
     return navigateTo({
       path: "/login",
       query: { redirectTo: to.fullPath },

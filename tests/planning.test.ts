@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatDuration, hasWorkspaceRole, parseItemNumbers, slugify } from "../shared/utils/planning.ts";
+import { effectiveWorkspaceRole, formatDuration, hasWorkspaceRole, parseItemNumbers, slugify } from "../shared/utils/planning.ts";
 import { resolvePlacement } from "../shared/utils/work-item-rules.ts";
 
 test("item references are found in branch names and titles", () => {
@@ -43,4 +43,11 @@ test("slugs and durations format cleanly", () => {
   assert.equal(formatDuration(5400), "1h 30m");
   assert.equal(formatDuration(59), "0m");
   assert.equal(formatDuration(7200), "2h");
+});
+
+test("organization admins run every workspace, members only where added", () => {
+  assert.equal(effectiveWorkspaceRole("owner", null), "admin");
+  assert.equal(effectiveWorkspaceRole("admin", "requester"), "admin");
+  assert.equal(effectiveWorkspaceRole("member", "requester"), "requester");
+  assert.equal(effectiveWorkspaceRole("member", null), null);
 });

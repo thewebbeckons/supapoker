@@ -48,8 +48,8 @@ const workspaceMenu = computed<DropdownMenuItem[][]>(() => [
   })),
   [
     ...(can("member") ? [{ label: "Workspace settings", icon: "i-lucide-settings", to: path("settings") }] : []),
-    { label: "New workspace", icon: "i-lucide-plus", to: "/w?new=1" },
-    { label: "Poker rooms", icon: "i-lucide-spade", to: "/rooms" },
+    { label: "All workspaces", icon: "i-lucide-layout-grid", to: "/w" },
+    ...(workspace.value ? [{ label: workspace.value.organization.name, icon: "i-lucide-building-2", to: `/o/${workspace.value.organization.slug}` }] : []),
     { label: "Account settings", icon: "i-lucide-user", to: "/account" },
   ],
 ]);

@@ -37,7 +37,6 @@ export interface WorkItemPatch {
   estimate?: number | null;
   declineReason?: string | null;
   sortOrder?: number;
-  pokerRoomId?: string | null;
   pokerStoryId?: string | null;
 }
 
@@ -207,7 +206,6 @@ export async function mapWorkItems(workspace: WorkspaceRow, rows: WorkItemRow[])
     assignee: row.assigneeUserId ? people.get(row.assigneeUserId) ?? null : null,
     estimate: row.estimate,
     declineReason: row.declineReason,
-    pokerRoomId: row.pokerRoomId,
     pokerStoryId: row.pokerStoryId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
