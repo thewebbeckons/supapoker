@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{
+defineProps<{
   title: string;
   preview: string;
   actionLabel: string;
@@ -9,14 +9,16 @@ const props = defineProps<{
   note?: string;
 }>();
 
-const fontStack =
-  "'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
+const sansStack =
+  "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const monoStack =
+  "'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace";
 
 const bodyStyle = {
   margin: "0",
   padding: "0",
-  backgroundColor: "#09090b",
-  fontFamily: fontStack,
+  backgroundColor: "#08080a",
+  fontFamily: sansStack,
 };
 
 const containerStyle = {
@@ -28,28 +30,25 @@ const containerStyle = {
 const panelStyle = {
   width: "100%",
   borderCollapse: "collapse" as const,
-  backgroundColor: "#0d0d10",
-  border: "1px solid #27272a",
-  borderTop: "2px solid #2563eb",
+  backgroundColor: "#0d0e0f",
+  border: "1px solid #232428",
+  borderTop: "2px solid #4087fd",
 };
 
 const mastheadStyle = {
-  padding: "20px 28px",
-  borderBottom: "1px solid #27272a",
+  padding: "18px 28px",
+  backgroundColor: "#111214",
+  borderBottom: "1px solid #232428",
 };
 
 const brandStyle = {
   margin: "0",
-  color: "#f4f4f5",
-  fontFamily: fontStack,
-  fontSize: "16px",
-  fontWeight: "600",
+  color: "#ededf0",
+  fontFamily: sansStack,
+  fontSize: "15px",
+  fontWeight: "500",
   lineHeight: "1.25",
-  letterSpacing: "-0.04em",
-};
-
-const brandAccentStyle = {
-  color: "#3b82f6",
+  letterSpacing: "-0.02em",
 };
 
 const contentStyle = {
@@ -57,73 +56,80 @@ const contentStyle = {
 };
 
 const recipientStyle = {
-  margin: "0 0 8px",
-  color: "#62626c",
-  fontFamily: fontStack,
-  fontSize: "11px",
+  margin: "0 0 10px",
+  color: "#74747e",
+  fontFamily: monoStack,
+  fontSize: "12px",
   fontWeight: "400",
   lineHeight: "1.5",
-  letterSpacing: "0.02em",
   wordBreak: "break-all" as const,
 };
 
 const headingStyle = {
   margin: "0 0 18px",
-  color: "#f4f4f5",
-  fontFamily: fontStack,
-  fontSize: "26px",
-  fontWeight: "500",
-  lineHeight: "1.3",
-  letterSpacing: "-0.05em",
+  color: "#ededf0",
+  fontFamily: sansStack,
+  fontSize: "28px",
+  fontWeight: "400",
+  lineHeight: "1.15",
+  letterSpacing: "-0.04em",
 };
 
 const actionWrapStyle = {
-  margin: "22px 0 20px",
+  margin: "24px 0 22px",
 };
 
 const buttonStyle = {
-  backgroundColor: "#2563eb",
-  border: "1px solid #60a5fa",
+  backgroundColor: "#e9eaed",
+  border: "1px solid #ededf0",
   borderRadius: "0",
-  color: "#ffffff",
-  fontFamily: fontStack,
-  fontSize: "13px",
-  fontWeight: "600",
-  padding: "11px 16px",
-  boxShadow: "0 0 24px rgba(37, 99, 235, 0.16)",
+  color: "#0c0d10",
+  fontFamily: sansStack,
+  fontSize: "14px",
+  fontWeight: "500",
+  padding: "11px 18px",
 };
 
 const noteTextStyle = {
-  margin: "0 0 20px",
+  margin: "0 0 22px",
   paddingLeft: "12px",
-  borderLeft: "2px solid #2563eb",
-  color: "#8b8b95",
-  fontFamily: fontStack,
-  fontSize: "12px",
+  borderLeft: "2px solid #4087fd",
+  color: "#8e8e98",
+  fontFamily: sansStack,
+  fontSize: "13px",
   lineHeight: "1.6",
 };
 
 const fallbackStyle = {
   margin: "0",
-  color: "#62626c",
-  fontFamily: fontStack,
+  paddingTop: "18px",
+  borderTop: "1px solid #1a1b1e",
+  color: "#74747e",
+  fontFamily: sansStack,
   fontSize: "12px",
   lineHeight: "1.6",
 };
 
 const linkStyle = {
-  color: "#60a5fa",
+  color: "#6ea4fe",
+  fontFamily: monoStack,
+  fontSize: "11px",
   textDecoration: "underline",
   wordBreak: "break-all" as const,
 };
 
 const footerStyle = {
-  margin: "16px 12px 0",
-  color: "#52525b",
-  fontFamily: fontStack,
+  margin: "18px 12px 0",
+  color: "#74747e",
+  fontFamily: sansStack,
   fontSize: "12px",
   lineHeight: "1.6",
   textAlign: "center" as const,
+};
+
+const footerLinkStyle = {
+  color: "#babac3",
+  textDecoration: "underline",
 };
 </script>
 
@@ -138,7 +144,7 @@ const footerStyle = {
           .email-container { padding: 12px 8px !important; }
           .email-masthead { padding: 16px !important; }
           .email-content { padding: 24px 16px 20px !important; }
-          .email-heading { font-size: 22px !important; }
+          .email-heading { font-size: 24px !important; }
         }
       </EStyle>
     </EHead>
@@ -150,7 +156,7 @@ const footerStyle = {
             <tr>
               <td class="email-masthead" :style="mastheadStyle">
                 <p :style="brandStyle">
-                  SupaPoker<span :style="brandAccentStyle">.</span>
+                  SupaPoker
                 </p>
               </td>
             </tr>
@@ -185,8 +191,8 @@ const footerStyle = {
         </table>
 
         <p :style="footerStyle">
-          Sent by <a :href="appUrl" target="_blank" :style="linkStyle">SupaPoker</a>.
-          Fast rooms, blind votes, and clear story estimates.
+          Sent by <a :href="appUrl" target="_blank" :style="footerLinkStyle">SupaPoker</a>.
+          From request to merged code.
         </p>
       </EContainer>
     </EBody>

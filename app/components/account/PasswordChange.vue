@@ -38,49 +38,60 @@ async function onPasswordSubmit(payload: FormSubmitEvent<PasswordSchema>) {
 </script>
 
 <template>
-  <UCard>
-    <template #header>
-      <h2 class="text-xl font-semibold">Security</h2>
-      <p class="text-sm text-neutral-500">Update your password</p>
-    </template>
+  <section aria-labelledby="security-heading" class="border border-default bg-muted">
+    <div class="border-b border-default bg-elevated px-6 py-4">
+      <h2 id="security-heading" class="text-base font-medium text-highlighted">Security</h2>
+      <p class="mt-0.5 text-sm text-muted">Update your password and sign out other sessions.</p>
+    </div>
 
-    <UForm v-slot="{ loading }" :schema="changePasswordSchema" :state="passwordState" class="space-y-4" @submit="onPasswordSubmit">
-      <UFormField label="Current Password" name="currentPassword">
-        <UInput v-model="passwordState.currentPassword" type="password" icon="i-lucide-lock" />
-      </UFormField>
+    <UForm
+      v-slot="{ loading }"
+      :schema="changePasswordSchema"
+      :state="passwordState"
+      class="divide-y divide-default"
+      @submit="onPasswordSubmit"
+    >
+      <div class="space-y-4 px-6 py-5">
+        <UFormField label="Current password" name="currentPassword">
+          <UInput v-model="passwordState.currentPassword" type="password" icon="i-lucide-lock" class="w-full sm:max-w-sm" />
+        </UFormField>
 
-      <UFormField label="New Password" name="password">
-        <UInput v-model="passwordState.password" type="password" icon="i-lucide-lock" />
+        <UFormField label="New password" name="password">
+          <UInput v-model="passwordState.password" type="password" icon="i-lucide-lock" class="w-full sm:max-w-sm" />
 
-        <div
-          v-if="passwordState.password"
-          class="mt-4 p-4 border border-neutral-200 dark:border-neutral-800 rounded-lg bg-neutral-50 dark:bg-neutral-900/50 space-y-3"
-        >
-          <p class="text-sm font-medium text-neutral-900 dark:text-white">Password Strength</p>
-          <UProgress :model-value="strengthScore" :max="5" :color="strengthColor" size="xs" />
-          <div class="grid grid-cols-2 gap-1 text-xs">
-            <div
-              v-for="(req, index) in passwordStrength"
-              :key="index"
-              class="flex items-center gap-1"
-              :class="req.met ? 'text-green-500' : 'text-neutral-500'"
-            >
-              <UIcon :name="req.met ? 'i-lucide-check' : 'i-lucide-circle'" class="w-3 h-3" />
-              <span>{{ req.label }}</span>
+          <div
+            v-if="passwordState.password"
+            class="mt-3 max-w-sm space-y-2.5 border border-default bg-elevated p-3.5"
+          >
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-toned">Password strength</span>
+              <span class="font-mono text-dimmed">{{ strengthScore }}/5</span>
+            </div>
+            <UProgress :model-value="strengthScore" :max="5" :color="strengthColor" size="xs" />
+            <div class="grid grid-cols-2 gap-1.5 text-xs">
+              <div
+                v-for="(req, index) in passwordStrength"
+                :key="index"
+                class="flex items-center gap-1.5"
+                :class="req.met ? 'text-success' : 'text-dimmed'"
+              >
+                <UIcon :name="req.met ? 'i-lucide-check' : 'i-lucide-circle'" class="size-3 shrink-0" aria-hidden="true" />
+                <span>{{ req.label }}</span>
+              </div>
             </div>
           </div>
-        </div>
-      </UFormField>
+        </UFormField>
+      </div>
 
-      <div class="flex justify-end">
+      <div class="flex justify-end bg-elevated px-6 py-4">
         <UButton
           type="submit"
-          :label="loading ? 'Locking it down…' : 'Update Password'"
+          :label="loading ? 'Updating password…' : 'Update password'"
           :loading="loading"
           color="neutral"
-          variant="soft"
+          variant="outline"
         />
       </div>
     </UForm>
-  </UCard>
+  </section>
 </template>

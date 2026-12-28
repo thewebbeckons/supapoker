@@ -12,19 +12,20 @@ defineProps<{
 <template>
   <EmailLayout
     title="Confirm your account"
-    preview="Confirm your email to create rooms, invite your team, and start estimating in SupaPoker."
+    preview="Confirm your email to create your organization and workspace in SupaPoker."
     action-label="Confirm email"
     :action-url="actionUrl"
     :app-url="appUrl"
     :user-email="email"
-    note="After confirmation, you can create a planning room and share it with your team."
+    note="After confirmation, sign in to name your organization and create your first workspace."
   >
     <EmailText>
-      Thanks for joining SupaPoker. Confirm your email to unlock planning rooms, invite teammates,
-      and estimate stories together.
+      Thanks for joining SupaPoker. Confirm your email to activate your account and set up your
+      organization.
     </EmailText>
     <EmailText tone="muted">
-      SupaPoker keeps votes hidden until reveal time so the first estimate does not steer the room.
+      Each workspace brings requests, triage, backlog, planning poker, sprints, and code review
+      into one flow.
     </EmailText>
   </EmailLayout>
 </template>

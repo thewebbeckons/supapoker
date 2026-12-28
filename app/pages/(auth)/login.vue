@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import * as z from "zod";
 import type { AuthFormField, FormSubmitEvent } from "@nuxt/ui";
+import { HOME_PATH } from "~/composables/useCurrentUser";
 
 definePageMeta({
   layout: "auth",
 });
+
+useHead({ title: "Log in · SupaPoker" });
 
 const route = useRoute();
 const toast = useToast();
@@ -40,7 +43,7 @@ const fields: AuthFormField[] = [{
   size: "lg",
 }];
 
-const submit = computed(() => ({ label: loading.value ? "Shuffling the deck…" : "Sign In" }));
+const submit = computed(() => ({ label: loading.value ? "Signing in…" : "Log in" }));
 
 const schema = z.object({
   email: z.string({ message: "Please provide your email" }).email("Invalid email"),
@@ -121,20 +124,28 @@ watch(user, async () => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-5">
     <UAuthForm
       ref="authForm"
-      title="Login"
-      description="Enter your email and password to sign in."
-      icon="i-lucide-user"
+      description="Enter your email and password to continue to your workspaces."
       :fields="fields"
       :schema="schema"
       :submit="submit"
       :loading="loading"
+      :ui="{
+        root: 'space-y-5',
+        header: 'text-left',
+        description: 'mt-1.5 text-sm text-muted',
+        form: 'space-y-4',
+      }"
       @submit="onSubmit"
     >
+      <template #title>
+        <h1 class="display text-3xl text-highlighted">Log in</h1>
+      </template>
+
       <template #password-hint>
-        <ULink to="/forgot-password" class="text-primary font-medium">Forgot password?</ULink>
+        <ULink to="/forgot-password" class="text-xs text-signal-400 hover:underline">Forgot password?</ULink>
       </template>
 
       <template #validation>
@@ -149,32 +160,45 @@ watch(user, async () => {
             @error="turnstileFailed = true"
           />
         </ClientOnly>
-        <p v-if="turnstileFailed" class="text-xs text-error-400">
+        <p v-if="turnstileFailed" class="text-xs text-error">
           The security check could not be completed. Please refresh and try again.
         </p>
       </template>
     </UAuthForm>
 
+    <div class="relative flex items-center gap-3">
+      <div class="h-px flex-1 bg-(--ui-border)" aria-hidden="true" />
+      <span class="text-xs text-dimmed">or</span>
+      <div class="h-px flex-1 bg-(--ui-border)" aria-hidden="true" />
+    </div>
+
     <UButton
-      :label="githubPending ? 'Off to GitHub…' : 'Continue with GitHub'"
+      :label="githubPending ? 'Opening GitHub…' : 'Continue with GitHub'"
       icon="i-lucide-github"
       color="neutral"
       variant="outline"
+      size="lg"
       block
       :loading="githubPending"
       @click="signInWithGithub(getPostAuthPath())"
     />
 
-    <div class="text-center text-sm text-neutral-400">
-      Don't have an account? <NuxtLink :to="{ path: '/signup', query: { redirectTo: getQueryRedirectPath() || undefined } }" class="text-primary hover:underline">Sign up</NuxtLink>
-    </div>
+    <p class="text-center text-sm text-muted">
+      Don't have an account?
+      <NuxtLink
+        :to="{ path: '/signup', query: { redirectTo: getQueryRedirectPath() || undefined } }"
+        class="text-signal-400 hover:underline"
+      >
+        Sign up
+      </NuxtLink>
+    </p>
 
     <!-- Required attribution: the widget above is invisible unless challenged. -->
-    <p v-if="turnstileEnabled" class="text-center text-xs text-neutral-500">
+    <p v-if="turnstileEnabled" class="text-center text-xs text-dimmed">
       Protected by Cloudflare Turnstile —
-      <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener" class="hover:underline">Privacy</a>
+      <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener" class="underline-offset-2 hover:text-toned hover:underline">Privacy</a>
       and
-      <a href="https://www.cloudflare.com/website-terms/" target="_blank" rel="noopener" class="hover:underline">Terms</a>
+      <a href="https://www.cloudflare.com/website-terms/" target="_blank" rel="noopener" class="underline-offset-2 hover:text-toned hover:underline">Terms</a>
     </p>
   </div>
 </template>
