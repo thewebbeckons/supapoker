@@ -53,7 +53,6 @@ export function useRoomRealtime(
   isEnabled: Ref<boolean> = ref(true),
 ): RoomRealtimeSession {
   const requestUrl = useRequestURL();
-  const { homePath, refresh: refreshCurrentUser } = useCurrentUser();
   const resolvedRoomId = computed(() => toValue(roomId));
   const room = ref<Room | null>(null);
   const stories = ref<Story[]>([]);
@@ -85,10 +84,8 @@ export function useRoomRealtime(
     reconnectTimer = null;
   }
 
-  /** The room is gone: refresh guest ownership, then leave for the right home. */
   async function leaveRoom() {
-    await refreshCurrentUser();
-    await navigateTo(homePath.value);
+    await navigateTo(HOME_PATH);
   }
 
   function clearHeartbeat() {

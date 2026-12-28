@@ -3,7 +3,7 @@ export default defineNuxtRouteMiddleware(async () => {
 
   if (!ready.value) await refresh();
 
-  if (user.value && !user.value.isAnonymous) {
-    return navigateTo("/rooms");
+  if (user.value) {
+    return navigateTo(HOME_PATH);
   }
 });
