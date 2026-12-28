@@ -21,6 +21,11 @@
 
 	const items = [
 		{
+			label: "Workspaces",
+			icon: "i-lucide-square-kanban",
+			to: "/w",
+		},
+		{
 			label: "Rooms",
 			icon: "i-lucide-home",
 			to: "/rooms",

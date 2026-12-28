@@ -141,6 +141,8 @@ export default defineNuxtConfig({
   routeRules: {
     // Disable SSR for rooms to avoid hydration mismatches with real-time features
     "/rooms/**": { ssr: false },
+    // The signed-in app is private and interactive; nothing to index or stream.
+    "/w/**": { ssr: false },
   },
   app: {
     head: {
@@ -149,7 +151,7 @@ export default defineNuxtConfig({
       },
       meta: [
         { name: "color-scheme", content: "dark" },
-        { name: "theme-color", content: "#09090b" },
+        { name: "theme-color", content: "#08080a" },
       ],
       link: [
         { rel: "icon", type: "image/x-icon", href: "/favicon.ico", sizes: "16x16 32x32 48x48" },
