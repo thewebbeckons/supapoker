@@ -10,6 +10,7 @@ A real-time Planning Poker application built with Nuxt 4, Cloudflare, NuxtHub, B
 - D1-backed rooms, profiles, story history, and vote snapshots through NuxtHub.
 - Avatar uploads stored in R2 through NuxtHub blob.
 - Transactional email through Resend.
+- Workspaces that carry work from request to triage, backlog, poker, sprint board, and code review. See [docs/planning-platform.md](docs/planning-platform.md).
 
 ## Setup
 

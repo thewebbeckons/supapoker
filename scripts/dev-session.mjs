@@ -1,19 +1,25 @@
-// Local development only. Creates a verified user in the `pnpm dev:nuxt`
-// database and prints a session cookie, so the signed-in app can be exercised
-// without email verification or a captcha.
+// Local development only. Creates a verified user in the local D1 database that
+// `pnpm dev` uses and prints a session cookie, so the signed-in app can be
+// exercised without email verification or a captcha.
 //
 //   BETTER_AUTH_SECRET=... node scripts/dev-session.mjs [name] [workspace-slug] [role]
 //
-// Start `pnpm dev:nuxt` once first so the database exists. With a workspace
-// slug, the user also joins that workspace.
+// Start `pnpm dev` once first so the database exists. With a workspace slug,
+// the user also joins that workspace.
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+
+const D1_DIRECTORY = ".wrangler/state/v3/d1/miniflare-D1DatabaseObject";
 
 const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret) throw new Error("Set BETTER_AUTH_SECRET to the value the dev server uses.");
 
 const [name = "Dev User", workspaceSlug, role = "member"] = process.argv.slice(2);
-const db = new DatabaseSync(process.env.DEV_DB_PATH ?? ".data/db/sqlite.db");
+const databaseFile = readdirSync(D1_DIRECTORY).find(file => file.endsWith(".sqlite") && file !== "metadata.sqlite");
+if (!databaseFile) throw new Error("No local D1 database found. Run `pnpm dev` once first.");
+const db = new DatabaseSync(join(D1_DIRECTORY, databaseFile));
 const now = Math.floor(Date.now() / 1000);
 const email = `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@example.test`;
 
