@@ -44,7 +44,7 @@ function pokeTeam() {
       </div>
       <div class="flex items-center gap-2 text-muted">
         <span class="size-1.5 bg-signal-400" aria-hidden="true" />
-        <span class="font-mono text-[11px]">Live Durable Object sync</span>
+        <span class="font-mono text-[11px]">Live</span>
       </div>
     </div>
 
@@ -57,7 +57,7 @@ function pokeTeam() {
               Retry failed billing webhooks with exponential backoff
             </p>
             <p class="mt-0.5 text-xs text-muted">
-              {{ isRevealed ? "Votes revealed — save the estimate back to the backlog item." : "Blind voting open — pick a card to try the table." }}
+              {{ isRevealed ? "Votes revealed — save the estimate back to the backlog item." : "Voting is open. Pick a card to try the table." }}
             </p>
           </div>
           <UButton

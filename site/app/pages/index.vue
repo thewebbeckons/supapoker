@@ -161,7 +161,7 @@ const deploySteps = [
   {
     number: "03",
     title: "Create workspaces and invite with a link",
-    body: "Add a workspace per team—each with its own backlog, sprint board, and poker table—and share invite links so teammates can join.",
+    body: "Add a workspace per team, each with its own backlog, sprint board, and poker table, and share invite links so teammates can join.",
   },
 ];
 
@@ -188,7 +188,7 @@ const cloudflarePrimitives = [
           </h1>
           <p class="max-w-2xl text-base leading-relaxed text-muted">
             An open source planning platform you deploy to your own Cloudflare account. One
-            organization per copy, a workspace per team—carrying work from intake through triage,
+            organization per copy, a workspace per team, carrying work from intake through triage,
             backlog, planning poker, sprints, and code review.
           </p>
         </div>
@@ -504,7 +504,7 @@ const cloudflarePrimitives = [
           Run it on your own Cloudflare account.
         </h2>
         <p class="text-sm leading-relaxed text-muted sm:text-base lg:col-span-6">
-          SupaPoker is open source software you host yourself—there is no hosted service, public
+          SupaPoker is open source software you host yourself. There is no hosted service, public
           signup, or third-party analytics. Each copy runs one organization on Cloudflare, subject
           to Cloudflare’s own pricing.
         </p>

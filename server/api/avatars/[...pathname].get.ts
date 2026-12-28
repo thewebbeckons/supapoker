@@ -13,5 +13,5 @@ export default defineEventHandler(async (event) => {
     // Avatar URLs carry a `?t=<updatedAt>` version, so a new upload gets a new URL.
     "Cache-Control": "private, max-age=86400",
   });
-  return avatar.arrayBuffer();
+  return new Uint8Array(await avatar.arrayBuffer());
 });
