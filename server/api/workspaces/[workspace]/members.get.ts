@@ -3,7 +3,7 @@ import { db, schema } from "hub:db";
 import type { WorkspaceMember } from "#shared/types/planning";
 
 export default defineEventHandler(async (event): Promise<WorkspaceMember[]> => {
-  const { workspace } = await requireWorkspace(event);
+  const { workspace } = await requireWorkspace(event, "requester");
   const rows = await db
     .select()
     .from(schema.workspaceMembers)
