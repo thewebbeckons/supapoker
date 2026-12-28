@@ -81,21 +81,25 @@ async function findAccessibleWorkspaces(userId: string, slug?: string) {
 }
 
 /**
- * Authorizes the caller against the `[workspace]` slug in the route. Every
- * workspace API starts here. Access always depends on current organization
- * membership, so leaving an organization ends access to all its workspaces.
+ * The one access check for a workspace. It always depends on current
+ * organization membership, so leaving an organization ends access to all its
+ * workspaces. Routes under `[workspace]` use `requireWorkspace(event)`.
  */
-export async function requireWorkspace(event: H3Event, minimum: WorkspaceRole = "member"): Promise<WorkspaceContext> {
-  const user = await requireAppUser(event);
-  const slug = getRouterParam(event, "workspace");
-  if (!slug) throw createError({ statusCode: 400, message: "Workspace is required." });
-
-  const [access] = await findAccessibleWorkspaces(user.id, slug);
+export async function requireWorkspaceFor(userId: string, slug: string, minimum: WorkspaceRole = "member") {
+  const [access] = await findAccessibleWorkspaces(userId, slug);
   if (!access) throw createError({ statusCode: 404, message: "Workspace not found." });
   if (!hasWorkspaceRole(access.role, minimum)) {
     throw createError({ statusCode: 403, message: "Your role can't do that in this workspace." });
   }
-  return { user: { id: user.id }, workspace: access.workspace, role: access.role };
+  return { workspace: access.workspace, role: access.role };
+}
+
+/** Authorizes the caller against the `[workspace]` slug in the route. */
+export async function requireWorkspace(event: H3Event, minimum: WorkspaceRole = "member"): Promise<WorkspaceContext> {
+  const user = await requireAppUser(event);
+  const slug = getRouterParam(event, "workspace");
+  if (!slug) throw createError({ statusCode: 400, message: "Workspace is required." });
+  return { user: { id: user.id }, ...await requireWorkspaceFor(user.id, slug, minimum) };
 }
 
 export async function listWorkspacesFor(userId: string): Promise<Workspace[]> {

@@ -9,7 +9,7 @@ const { open, revision } = useWorkItemPanel();
 const pipeline = usePipeline();
 const toast = useToast();
 const enabled = computed(() => can("member"));
-const { room, players, votes, stories, lastPokeId, error, status, refresh, isConnected } = useRoomRealtime(slug, enabled);
+const { room, players, votes, stories, lastPokeId, error, status, refresh, isConnected, updateVotes } = useRoomRealtime(slug, enabled);
 const active = computed(() => stories.value.find(s => ["active", "voting", "voted"].includes(s.status)));
 const voting = computed(() => active.value?.status === "voting");
 const revealed = computed(() => active.value?.status === "voted");
@@ -63,6 +63,40 @@ async function act(type: string, fields: Record<string, unknown> = {}) {
     busy.value = false;
   }
 }
+// Voting has its own path: the card responds at once, and changing your mind
+// while a vote is saving sends the latest choice next.
+interface PendingVote { storyId: string; value: string }
+const pendingVote = shallowRef<PendingVote | null>(null);
+const isSavingVote = ref(false);
+const myVote = computed(() => {
+  if (pendingVote.value && pendingVote.value.storyId === active.value?.id) return pendingVote.value.value;
+  return votes.value[user.value?.id ?? ""] ?? null;
+});
+
+async function vote(value: string) {
+  if (!active.value || !voting.value) return;
+  pendingVote.value = { storyId: active.value.id, value };
+  if (isSavingVote.value) return;
+
+  isSavingVote.value = true;
+  try {
+    while (pendingVote.value) {
+      const sending: PendingVote = pendingVote.value;
+      await $fetch(api("poker/actions"), { method: "POST", body: { type: "vote", ...sending } });
+      if (pendingVote.value === sending) {
+        const voter = user.value?.id;
+        if (voter && active.value?.id === sending.storyId) updateVotes(current => ({ ...current, [voter]: sending.value }));
+        pendingVote.value = null;
+      }
+    }
+  } catch (cause) {
+    pendingVote.value = null;
+    toast.add({ color: "error", title: apiErrorMessage(cause, "Your vote wasn't saved. Pick the card again.") });
+  } finally {
+    isSavingVote.value = false;
+  }
+}
+
 watch([enabled, slug, revision], () => { if (enabled.value) void act("sync"); }, { immediate: true });
 </script>
 
@@ -103,7 +137,7 @@ watch([enabled, slug, revision], () => { if (enabled.value) void act("sync"); },
               <UButton :disabled="busy" @click="act('stopVote')">Reveal votes ({{ Object.keys(votes).length }})</UButton>
             </template>
             <template v-else-if="revealed">
-              <p class="text-sm text-muted">{{ active.voteCount }} votes · Average {{ active.voteAverage ?? '—' }}</p>
+              <PokerVoteResults :votes="votes" :cards="room.cardValues" :average="active.voteAverage" />
               <div class="flex flex-wrap justify-center gap-2">
                 <UButton color="neutral" variant="outline" @click="act('startVote')">Vote again</UButton>
                 <UButton @click="completing = true">Complete</UButton>
@@ -114,14 +148,7 @@ watch([enabled, slug, revision], () => { if (enabled.value) void act("sync"); },
           </div>
           <p v-else class="py-8 text-center text-muted">{{ queue.length ? 'Choose an item from the queue.' : 'Add a backlog item to start voting.' }}</p>
         </div>
-        <div class="flex flex-wrap justify-center gap-2" role="group" aria-label="Voting cards">
-          <button v-for="card in room.cardValues" :key="card" :disabled="!voting || busy"
-            :aria-pressed="votes[user?.id ?? ''] === card" :aria-label="card === '☕' ? 'Break' : card"
-            class="min-h-16 min-w-11 border border-default bg-elevated px-2 font-medium transition-transform enabled:hover:-translate-y-1 aria-pressed:border-signal-500 aria-pressed:text-signal-500 disabled:opacity-60"
-            @click="act('vote', { value: card })">
-            <UIcon v-if="card === '☕'" name="i-lucide-coffee" /><template v-else>{{ displayCardValue(card) }}</template>
-          </button>
-        </div>
+        <PokerVoteCards :cards="room.cardValues" :selected="myVote" :open="voting" @vote="vote" />
       </section>
       <aside class="min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-default pb-3">
