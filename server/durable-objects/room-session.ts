@@ -70,18 +70,12 @@ function parseMetadata(value: string | null | undefined): RoomMetadataState {
   }
 }
 
-/**
- * Fingerprints only the D1-authoritative fields of room metadata so background
- * updates to `rooms.updatedAt` or `rooms.activeStoryTitle` never trigger
- * spurious revision bumps or snapshot broadcasts on WebSocket connect.
- */
+/** Ignore transient presence and active story changes when comparing table settings. */
 function metadataFingerprint(metadata: RoomMetadataState): string {
   const room = metadata.room
     ? {
         id: metadata.room.id,
         name: metadata.room.name,
-        description: metadata.room.description,
-        adminUserId: metadata.room.adminUserId,
         cardDeckId: metadata.room.cardDeckId,
         cardValues: metadata.room.cardValues,
       }
@@ -90,8 +84,6 @@ function metadataFingerprint(metadata: RoomMetadataState): string {
     id: player.id,
     name: player.name,
     avatar: player.avatar,
-    isModerator: player.isModerator,
-    isAnonymous: player.isAnonymous,
   }));
 
   return JSON.stringify({ room, players });
@@ -201,7 +193,7 @@ export class RoomSession extends DurableObject<Env> {
     }
 
     const user = decodeRoomConnectionUser(request.headers.get(ROOM_SESSION_USER_HEADER));
-    if (!user) {
+    if (!user || !this.readMetadata().players.some(player => player.id === user.id)) {
       return new Response("Invalid room connection", { status: 401 });
     }
 
@@ -235,6 +227,10 @@ export class RoomSession extends DurableObject<Env> {
     const committedSequence = this.readMetaNumber(COMMITTED_SYNC_KEY);
     if (sequence <= committedSequence) return this.readRevision();
 
+    const allowed = new Set(metadata.players.map(player => player.id));
+    for (const socket of this.connectedSockets()) {
+      if (!allowed.has(this.connectionUser(socket)?.id ?? "")) socket.close(4003, "Access revoked");
+    }
     const nextFingerprint = metadataFingerprint(metadata);
     const previousFingerprint = this.readMetaValue(METADATA_FINGERPRINT_KEY);
 
@@ -269,7 +265,7 @@ export class RoomSession extends DurableObject<Env> {
     return this.buildSnapshot(viewerId);
   }
 
-  // A separate namespace key per workspace serializes sends to different rooms.
+  // Serialize queue reconciliation and deck changes with round transitions.
   // Expiry allows recovery if the calling Worker is terminated.
   async claimPlanning(token: string) {
     if (this.readMetaNumber("planningUntil") > Date.now()) return false;
@@ -408,6 +404,7 @@ export class RoomSession extends DurableObject<Env> {
     if (existing) {
       this.ctx.storage.sql.exec("DELETE FROM story_votes WHERE story_id = ?", storyId);
       this.ctx.storage.sql.exec("DELETE FROM stories WHERE id = ?", storyId);
+      this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = ?", `completedBy:${storyId}`);
       this.bumpRevision();
       this.broadcastSnapshot();
     }
@@ -611,30 +608,6 @@ export class RoomSession extends DurableObject<Env> {
     }
 
     return this.readVotes(storyId);
-  }
-
-  async transferUserIdentity(fromUserId: string, toUserId: string): Promise<void> {
-    this.assertActive();
-    if (fromUserId === toUserId) return;
-
-    this.ctx.storage.sql.exec(
-      `INSERT OR IGNORE INTO story_votes (story_id, user_id, vote_value, created_at)
-       SELECT story_id, ?, vote_value, created_at FROM story_votes WHERE user_id = ?`,
-      toUserId,
-      fromUserId,
-    );
-    this.ctx.storage.sql.exec("DELETE FROM story_votes WHERE user_id = ?", fromUserId);
-
-    for (const socket of this.connectedSockets()) {
-      const user = this.connectionUser(socket);
-      if (user?.id === fromUserId) {
-        socket.serializeAttachment({ ...user, id: toUserId });
-      }
-    }
-
-    this.bumpRevision();
-    this.broadcastSnapshot();
-    this.broadcastPresence();
   }
 
   /** Drops a deleted user's in-flight voting ballots while preserving revealed/completed history. */
@@ -957,7 +930,7 @@ export class RoomSession extends DurableObject<Env> {
   }
 
   private connectedSockets(excludedSocket?: WebSocket): WebSocket[] {
-    return this.ctx.getWebSockets().filter(socket => socket !== excludedSocket);
+    return this.ctx.getWebSockets().filter(socket => socket !== excludedSocket && socket.readyState === WebSocket.OPEN);
   }
 
   private connectionUser(socket: WebSocket): ConnectedRoomUser | null {

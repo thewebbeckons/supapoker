@@ -72,7 +72,7 @@ const choices = [
 
     <div class="deck-preview" aria-live="polite">
       <div class="preview-heading">
-        <span>TABLE PREVIEW</span>
+        <span>Table preview</span>
         <small>{{ previewCards.length }} cards</small>
       </div>
       <div v-if="previewCards.length" class="preview-cards">
@@ -93,31 +93,13 @@ const choices = [
 </template>
 
 <style scoped>
-.deck-picker { display: grid; gap: 1rem; }
-.deck-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
-.deck-option { display: grid; min-width: 0; gap: 0.35rem; padding: 0.8rem; color: #a1a1aa; border: 1px solid #303038; border-radius: 0.45rem; background: #101014; text-align: left; transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease; }
-.deck-option:hover { border-color: #52525b; transform: translateY(-1px); }
-.deck-option:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
-.deck-option.selected { color: #d4d4d8; border-color: #3b82f6; background: #0d1930; box-shadow: inset 0 0 0 1px rgb(59 130 246 / 14%); }
-.deck-option-heading { display: flex; align-items: center; gap: 0.45rem; color: #e4e4e7; font-size: 0.82rem; }
-.deck-option-heading :deep(svg) { width: 0.85rem; height: 0.85rem; color: #60a5fa; }
-.deck-option-heading .selected-icon { margin-left: auto; color: #60a5fa; }
-.deck-option > span:nth-child(2) { font-size: 0.69rem; line-height: 1.35; }
-.deck-sample { overflow: hidden; color: #71717a; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; text-overflow: ellipsis; white-space: nowrap; }
-.deck-preview { min-width: 0; padding: 0.8rem; border: 1px solid #27272a; border-radius: 0.45rem; background: radial-gradient(circle at 50% 120%, rgb(37 99 235 / 14%), transparent 55%), #09090b; }
-.preview-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem; color: #71717a; font-size: 0.62rem; letter-spacing: 0.12em; }
-.preview-heading small { letter-spacing: normal; text-transform: none; }
-.preview-cards { display: flex; min-height: 3.3rem; gap: 0.35rem; overflow-x: auto; padding: 0.15rem 0.1rem 0.35rem; }
-.preview-card { display: grid; width: 2.25rem; min-width: 2.25rem; height: 3rem; place-items: center; color: #c4c4cc; border: 1px solid #3f3f46; background: #121217; box-shadow: 0 7px 12px rgb(0 0 0 / 24%); font-size: 0.75rem; }
-.preview-card.wide { width: 3.8rem; min-width: 3.8rem; padding-inline: 0.25rem; font-size: 0.62rem; }
-.preview-card :deep(svg) { width: 0.85rem; height: 0.85rem; }
-.deck-preview > p { color: #71717a; font-size: 0.72rem; }
-
-@media (max-width: 640px) {
-  .deck-options { grid-template-columns: 1fr; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .deck-option { transition: none; }
-}
+.deck-picker, .deck-options, .deck-option { display: grid; gap: .65rem; }
+.deck-options { grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); }
+.deck-option, .deck-preview { min-width: 0; padding: .8rem; border: 1px solid var(--ui-border); text-align: left; font-size: .8rem; color: var(--ui-text-muted); }
+.deck-option:hover { background: var(--ui-bg-elevated); }
+.deck-option.selected { border-color: var(--color-signal-500); color: var(--ui-text-highlighted); }
+.deck-option-heading, .preview-heading, .preview-cards { display: flex; align-items: center; gap: .5rem; }
+.deck-option-heading strong { font-weight: 500; }
+.preview-cards { overflow-x: auto; padding-top: .6rem; }
+.preview-card { padding: .5rem; background: var(--ui-bg-elevated); }
 </style>

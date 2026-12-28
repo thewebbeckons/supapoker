@@ -46,7 +46,7 @@ onUnmounted(stopTimer)
 </script>
 
 <template>
-    <div class="room-timer flex items-center gap-1.5 text-primary-500 font-mono text-sm">
+    <div class="room-timer flex items-center gap-1.5 text-muted font-mono text-sm">
         <UIcon name="i-lucide-clock" class="w-4 h-4" aria-hidden="true" />
         <span aria-label="Time since voting started">{{ timer }}</span>
     </div>

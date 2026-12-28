@@ -32,8 +32,6 @@ function isRoom(value: unknown): value is Room {
   if (!isRecord(value)) return false;
   return typeof value.id === "string"
     && typeof value.name === "string"
-    && (typeof value.description === "string" || value.description === null)
-    && typeof value.adminUserId === "string"
     && typeof value.cardDeckId === "string"
     && CARD_DECK_IDS.has(value.cardDeckId)
     && Array.isArray(value.cardValues)
@@ -56,9 +54,7 @@ function isPlayer(value: unknown): value is Player {
   return typeof value.id === "string"
     && typeof value.name === "string"
     && typeof value.avatar === "string"
-    && typeof value.isModerator === "boolean"
-    && typeof value.isOnline === "boolean"
-    && typeof value.isAnonymous === "boolean";
+    && typeof value.isOnline === "boolean";
 }
 
 function isVotesMap(value: unknown): value is VotesMap {
@@ -71,8 +67,7 @@ export function isConnectedRoomUser(value: unknown): value is ConnectedRoomUser 
     && value.id.length > 0
     && typeof value.name === "string"
     && value.name.length > 0
-    && typeof value.avatar === "string"
-    && value.avatar.length > 0;
+    && typeof value.avatar === "string";
 }
 
 export function isRoomMetadataState(value: unknown): value is RoomMetadataState {

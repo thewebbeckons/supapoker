@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Story } from "~/types/room";
-import { nearestEstimate } from "../poker/estimate";
+import { nearestEstimate } from "./estimate";
 
 const props = defineProps<{ story: Story | null; cards: string[] }>();
 const open = defineModel<boolean>();

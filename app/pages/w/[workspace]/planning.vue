@@ -1,123 +1,158 @@
 <script setup lang="ts">
-import type { WorkItem } from "#shared/types/planning";
-import { DEFAULT_CARD_DECK_ID, parseCustomCardValues, cardValuesValidationError, type CardDeckId } from "~/utils/card-decks";
+import { displayCardValue, parseCustomCardValues, type CardDeckId } from "~/utils/card-decks";
+import { HIDDEN_VOTE } from "~/utils/room-realtime";
 
 definePageMeta({ layout: "workspace", middleware: ["registered-auth"] });
-const { api, slug } = useWorkspace();
+const { api, slug, can, workspace } = useWorkspace();
+const { user } = useCurrentUser();
 const { open, revision } = useWorkItemPanel();
 const pipeline = usePipeline();
 const toast = useToast();
+const enabled = computed(() => can("member"));
+const { room, players, votes, stories, lastPokeId, error, status, refresh, isConnected } = useRoomRealtime(slug, enabled);
+const active = computed(() => stories.value.find(s => ["active", "voting", "voted"].includes(s.status)));
+const voting = computed(() => active.value?.status === "voting");
+const revealed = computed(() => active.value?.status === "voted");
+const queue = computed(() => stories.value.filter(s => s.status === "pending"));
+const present = computed(() => players.value.filter(p => p.isOnline || votes.value[p.id]));
+const burst = ref(0);
+const busy = ref(false);
+const picking = ref(false);
+const settings = ref(false);
+const completing = ref(false);
 const selected = ref<string[]>([]);
-const dialog = ref(false);
-const roomId = ref("");
-const name = ref("");
-const deck = ref<CardDeckId>(DEFAULT_CARD_DECK_ID);
+const deck = ref<CardDeckId>("modified-fibonacci");
 const custom = ref("");
-const busy = ref("");
-const { data, status, error, refresh } = useAsyncData(
-  () => `planning-${slug.value}`,
-  () => $fetch<{ items: WorkItem[]; rooms: { id: string; name: string }[] }>(api("planning")),
-  { watch: [revision] },
+const backlog = useAsyncData(
+  () => `poker-backlog-${slug.value}`,
+  () => $fetch<{ id: string; number: number; title: string }[]>(api("poker/backlog")),
+  { immediate: false },
 );
-const groups = computed(() => {
-  const items = data.value?.items ?? [];
-  return [
-    { title: "Needs estimate", selectable: true, rows: items.filter(i => i.estimate === null && !i.pokerRoomId) },
-    { title: "Awaiting results", selectable: false, rows: items.filter(i => i.estimate === null && i.pokerRoomId) },
-    { title: "Recently estimated", selectable: false, rows: items.filter(i => i.estimate !== null) },
-  ];
-});
-watch(data, () => {
-  selected.value = selected.value.filter(id => groups.value[0]!.rows.some(i => i.id === id));
-});
-watch(slug, () => {
-  dialog.value = false;
-  roomId.value = "";
+watch(lastPokeId, id => { if (id) burst.value++; });
+watch(picking, value => {
   selected.value = [];
+  if (value) void backlog.refresh();
+});
+watch(slug, () => { picking.value = settings.value = completing.value = false; });
+watch([() => active.value?.id, revealed], () => { completing.value = false; });
+watch(settings, value => {
+  if (!value || !room.value) return;
+  deck.value = room.value.cardDeckId;
+  custom.value = room.value.cardValues.join(", ");
 });
 
-async function submit(itemId?: string) {
+async function act(type: string, fields: Record<string, unknown> = {}) {
   if (busy.value) return;
-  busy.value = itemId ?? "send";
+  busy.value = true;
   try {
-    if (itemId) {
-      await $fetch(api("planning/sync"), { method: "POST", body: { itemId } });
-      toast.add({ title: "Checked room for results" });
-    } else {
-      const destination = roomId.value ? { roomId: roomId.value } : {
-        name: name.value, cardDeckId: deck.value,
-        cardValues: deck.value === "custom" ? parseCustomCardValues(custom.value) : undefined,
-      };
-      const result = await $fetch<{ roomId: string }>(api("planning/send"), {
-        method: "POST", body: { itemIds: selected.value, destination },
-      });
-      dialog.value = false;
-      selected.value = [];
-      await navigateTo(`/rooms/${result.roomId}`);
-      return;
-    }
+    const result = await $fetch<{ ok: boolean }>(api("poker/actions"), {
+      method: "POST", body: { type, storyId: active.value?.id, ...fields },
+    });
+    if (!result.ok) throw new Error();
+    if (type === "complete" || type === "sync") await pipeline.refresh();
+    if (type === "add") picking.value = false;
+    if (type === "deck") settings.value = false;
+    if (!isConnected.value || type === "sync") await refresh();
   } catch (err) {
-    toast.add({ color: "error", title: apiErrorMessage(err, "Planning update failed. Sync any items awaiting results.") });
-    dialog.value = false;
+    toast.add({ color: "error", title: apiErrorMessage(err, "Table update failed. Sync the table to retry.") });
+    if (picking.value) {
+      selected.value = [];
+      await backlog.refresh();
+    }
   } finally {
-    busy.value = "";
+    busy.value = false;
   }
-  await Promise.all([refresh(), pipeline.refresh()]);
 }
+watch([enabled, slug, revision], () => { if (enabled.value) void act("sync"); }, { immediate: true });
 </script>
 
 <template>
   <WorkspacePage id="planning" title="Planning poker">
     <template #actions>
-      <UButton color="neutral" variant="ghost" icon="i-lucide-refresh-cw" aria-label="Refresh items" @click="refresh()" />
-      <UButton :disabled="!selected.length" @click="dialog = true">Send{{ selected.length ? ' (' + selected.length + ')' : '' }}</UButton>
+      <UButton icon="i-lucide-refresh-cw" aria-label="Sync table" color="neutral" variant="ghost" :disabled="busy" @click="act('sync')" />
+      <UButton v-if="can('admin')" icon="i-lucide-settings" aria-label="Change deck" color="neutral" variant="ghost" :disabled="voting" @click="settings = true" />
     </template>
-    <p v-if="error" role="alert">{{ apiErrorMessage(error, "Couldn’t load planning items.") }}</p>
-    <p v-else-if="status === 'pending' && !data" role="status">Loading backlog…</p>
-    <WorkspaceEmptyState v-else-if="!data?.items.length" icon="i-lucide-spade" title="No backlog items"
-      description="Accepted requests appear here for estimation." />
-    <div v-else class="space-y-8">
-      <section v-for="group in groups.filter(g => g.rows.length)" :key="group.title">
-        <h2 class="flex flex-wrap items-center gap-2 border-b border-default pb-3 font-medium">
-          {{ group.title }} <span class="font-mono text-sm text-muted">{{ group.rows.length }}</span>
-          <span v-if="group.selectable" class="ml-auto text-xs text-muted">Select up to 50</span>
-        </h2>
-        <div v-for="item in group.rows" :key="item.id" class="flex flex-wrap items-center gap-3 border-b border-default py-3 text-sm">
-          <input type="checkbox" class="size-4 accent-signal-500" v-if="group.selectable" v-model="selected" :value="item.id" :aria-label="'Select ' + item.ref"
-            :disabled="selected.length >= 50 && !selected.includes(item.id)" />
-          <button class="flex min-w-36 flex-1 flex-wrap items-baseline gap-x-3 text-left hover:underline" @click="open(item.number)">
-            <span class="font-mono text-xs text-muted">{{ item.ref }}</span>
-            <span class="wrap-anywhere">{{ item.title }}</span>
-          </button>
-          <span v-if="item.estimate !== null" class="font-mono">{{ item.estimate }}</span>
-          <div v-else-if="item.pokerRoomId" class="ml-auto flex gap-1">
-            <UButton color="neutral" variant="ghost" size="sm" :to="'/rooms/' + item.pokerRoomId">Open room</UButton>
-            <UButton color="neutral" variant="outline" size="sm" :loading="busy === item.id" @click="submit(item.id)">Sync</UButton>
+    <PokerBirdBurst :burst-key="burst" />
+    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="!room && !error" role="status">{{ workspace && !enabled ? 'Only workspace members can play.' : 'Loading table…' }}</p>
+    <div v-if="room" class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <section class="min-w-0 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-sm text-muted" role="status">
+            <span class="size-2" :class="isConnected ? 'bg-signal-500' : 'bg-muted'" />
+            {{ isConnected ? players.filter(p => p.isOnline).length + ' online' : status }}
           </div>
+          <UButton color="neutral" variant="outline" icon="i-lucide-bird" @click="act('poke')">Poke players</UButton>
+        </div>
+        <div class="dotted border border-default p-4 sm:p-8">
+          <div class="flex min-h-36 flex-wrap items-center justify-center gap-5">
+            <div v-for="p in present" :key="p.id" class="grid w-20 justify-items-center gap-2">
+              <div class="grid h-20 w-14 place-items-center border text-lg font-medium transition-transform"
+                :class="votes[p.id] ? '-translate-y-1 border-signal-500 bg-elevated' : 'border-default bg-default'">
+                <UIcon v-if="votes[p.id] === HIDDEN_VOTE" name="i-lucide-spade" aria-label="Voted" />
+                <span v-else-if="votes[p.id]" class="max-w-full text-center text-sm wrap-anywhere">{{ displayCardValue(votes[p.id]!) }}</span>
+                <UAvatar v-else :src="p.avatar || undefined" :alt="p.name" />
+              </div>
+              <span class="max-w-full truncate text-xs">{{ p.id === user?.id ? 'You' : p.name }}</span>
+            </div>
+          </div>
+          <div v-if="active" class="mt-5 grid justify-items-center gap-4 border border-default bg-default p-5 text-center">
+            <button class="text-lg font-medium wrap-anywhere hover:underline" @click="open(Number(active.title.split(' ')[0]?.split('-')[1]))">{{ active.title }}</button>
+            <template v-if="voting">
+              <PokerTimer :story="active" />
+              <UButton :disabled="busy" @click="act('stopVote')">Reveal votes ({{ Object.keys(votes).length }})</UButton>
+            </template>
+            <template v-else-if="revealed">
+              <p class="text-sm text-muted">{{ active.voteCount }} votes · Average {{ active.voteAverage ?? '—' }}</p>
+              <div class="flex flex-wrap justify-center gap-2">
+                <UButton color="neutral" variant="outline" @click="act('startVote')">Vote again</UButton>
+                <UButton @click="completing = true">Complete</UButton>
+              </div>
+            </template>
+            <UButton v-else @click="act('startVote')">Start voting</UButton>
+            <UButton v-if="!voting" color="neutral" variant="ghost" size="xs" @click="act('remove')">Return to backlog</UButton>
+          </div>
+          <p v-else class="py-8 text-center text-muted">{{ queue.length ? 'Choose an item from the queue.' : 'Add a backlog item to start voting.' }}</p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-2" role="group" aria-label="Voting cards">
+          <button v-for="card in room.cardValues" :key="card" :disabled="!voting || busy"
+            :aria-pressed="votes[user?.id ?? ''] === card" :aria-label="card === '☕' ? 'Break' : card"
+            class="min-h-16 min-w-11 border border-default bg-elevated px-2 font-medium transition-transform enabled:hover:-translate-y-1 aria-pressed:border-signal-500 aria-pressed:text-signal-500 disabled:opacity-60"
+            @click="act('vote', { value: card })">
+            <UIcon v-if="card === '☕'" name="i-lucide-coffee" /><template v-else>{{ displayCardValue(card) }}</template>
+          </button>
         </div>
       </section>
+      <aside class="min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-default pb-3">
+          <h2 class="font-medium">Queue <span class="font-mono text-muted">{{ queue.length }}</span></h2>
+          <UButton color="neutral" variant="outline" icon="i-lucide-plus" @click="picking = true">Add from backlog</UButton>
+        </div>
+        <p v-if="!queue.length" class="py-5 text-sm text-muted">No items waiting</p>
+        <div v-for="s in queue" :key="s.id" class="flex items-center gap-2 border-b border-default py-3">
+          <button class="flex-1 text-left text-sm wrap-anywhere hover:underline" :disabled="!!active || busy" @click="act('setActive', { storyId: s.id })">{{ s.title }}</button>
+          <UButton v-if="!active" icon="i-lucide-play" :aria-label="'Select ' + s.title" color="neutral" variant="ghost" @click="act('setActive', { storyId: s.id })" />
+          <UButton icon="i-lucide-x" :aria-label="'Remove ' + s.title" color="neutral" variant="ghost" @click="act('remove', { storyId: s.id })" />
+        </div>
+      </aside>
+      <PokerStoryCompleteModal v-model="completing" :story="active ?? null" :cards="room.cardValues" @confirm="act('complete', { estimate: $event })" />
     </div>
-    <UModal v-model:open="dialog" title="Send to room" description="Everyone in the room can see the selected item titles." scrollable>
+    <UModal v-model:open="picking" title="Add from backlog" description="Select up to 50 unestimated items.">
       <template #body>
-        <form class="space-y-5" @submit.prevent="submit()">
-          <label class="block text-sm">Destination
-            <select v-model="roomId" class="mt-2 block w-full border border-default bg-default p-2">
-              <option value="">New room</option>
-              <option v-for="room in data?.rooms" :key="room.id" :value="room.id">{{ room.name }}</option>
-            </select>
-          </label>
-          <template v-if="!roomId">
-            <UFormField label="Room name" required>
-              <UInput v-model="name" required maxlength="120" class="w-full" />
-            </UFormField>
-            <RoomCardDeckPicker v-model:deck-id="deck" v-model:custom-values="custom" />
-          </template>
-          <div class="flex justify-end gap-2">
-            <UButton color="neutral" variant="ghost" @click="dialog = false">Cancel</UButton>
-            <UButton type="submit" :loading="busy === 'send'" :disabled="!selected.length || (!roomId && (!name.trim() || (deck === 'custom' && !!cardValuesValidationError(parseCustomCardValues(custom)))))">Send to room</UButton>
-          </div>
-        </form>
+        <p v-if="backlog.pending.value">Loading backlog…</p>
+        <p v-else-if="backlog.error.value" role="alert">Couldn’t load the backlog.</p>
+        <p v-else-if="!backlog.data.value?.length">No items need an estimate.</p>
+        <label v-for="item in backlog.data.value" :key="item.id" class="flex items-center gap-3 border-b border-default py-3 text-sm">
+          <input v-model="selected" type="checkbox" :value="item.id" :disabled="selected.length >= 50 && !selected.includes(item.id)">
+          <span class="font-mono text-muted">{{ workspace?.itemPrefix }}-{{ item.number }}</span>
+          <span class="wrap-anywhere">{{ item.title }}</span>
+        </label>
       </template>
+      <template #footer><UButton :disabled="!selected.length || busy" @click="act('add', { itemIds: selected })">Add to queue</UButton></template>
+    </UModal>
+    <UModal v-model:open="settings" title="Change deck" scrollable>
+      <template #body><PokerCardDeckPicker v-model:deck-id="deck" v-model:custom-values="custom" /></template>
+      <template #footer><UButton :disabled="busy || voting" @click="act('deck', { deck, cards: deck === 'custom' ? parseCustomCardValues(custom) : [] })">Save deck</UButton></template>
     </UModal>
   </WorkspacePage>
 </template>

@@ -1,10 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { H3Event } from "h3";
 import { db, schema } from "hub:db";
 import type { WorkspaceRow } from "./workspace";
 
 export async function withPlanningLock<T>(event: H3Event, workspaceId: string, run: () => Promise<T>) {
-  const lock = getRoomSessionStub(event, `planning:${workspaceId}`);
+  const lock = getRoomSessionStub(event, workspaceId);
   const token = crypto.randomUUID();
   if (!await lock.claimPlanning(token)) {
     throw createError({ statusCode: 409, message: "Planning is being updated. Try again shortly." });
@@ -16,28 +16,31 @@ export async function withPlanningLock<T>(event: H3Event, workspaceId: string, r
   }
 }
 
-export async function reconcileStory(event: H3Event, workspace: WorkspaceRow, roomId: string, storyId: string) {
-  const item = await db.query.workItems.findFirst({
-    where: and(eq(schema.workItems.workspaceId, workspace.id), eq(schema.workItems.pokerRoomId, roomId),
-      eq(schema.workItems.pokerStoryId, storyId)),
-  });
-  if (!item) return;
-  const result = await getRoomSessionStub(event, roomId).planningResult(storyId);
-  if (result && result.status !== "completed") return;
-  if (!result || result.estimate === null) {
-    await updateWorkItem(workspace, item, { pokerRoomId: null, pokerStoryId: null }, result?.actor ?? null);
-  } else if (item.estimate === null && result.actor) {
-    await updateWorkItem(workspace, item, { estimate: result.estimate }, result.actor);
-  }
+export async function clearPokerTable(event: H3Event, workspaceId: string) {
+  const stub = getRoomSessionStub(event, workspaceId);
+  await stub.beginDelete();
+  await stub.finalizeDelete();
 }
 
-export async function syncLinkedStory(event: H3Event, roomId: string, storyId: string) {
-  try {
-    const [row] = await db.select({ workspace: schema.workspaces }).from(schema.workItems)
-      .innerJoin(schema.workspaces, eq(schema.workItems.workspaceId, schema.workspaces.id))
-      .where(and(eq(schema.workItems.pokerRoomId, roomId), eq(schema.workItems.pokerStoryId, storyId)));
-    if (row) await withPlanningLock(event, row.workspace.id, () => reconcileStory(event, row.workspace, roomId, storyId));
-  } catch (error) {
-    console.error("Planning sync failed", roomId, storyId, error);
+// Run under the table lease. A link without a story is an interrupted
+// enqueue/removal. A completed story is retained until D1 acknowledges it.
+export async function reconcileTable(event: H3Event, workspace: WorkspaceRow) {
+  const stub = getRoomSessionStub(event, workspace.id);
+  const items = await db.select().from(schema.workItems).where(and(
+    eq(schema.workItems.workspaceId, workspace.id), isNotNull(schema.workItems.pokerStoryId),
+  ));
+  const stories = new Map((await stub.listStories()).map(s => [s.id, s]));
+  for (const item of items) {
+    const id = item.pokerStoryId!;
+    const story = stories.get(id);
+    stories.delete(id);
+    if (story && story.status !== "completed" && item.status === "backlog" && item.estimate === null) continue;
+    const result = story?.status === "completed" ? await stub.planningResult(id) : null;
+    await updateWorkItem(workspace, item, {
+      pokerStoryId: null,
+      ...(result && item.estimate === null && item.status === "backlog" ? { estimate: result.estimate } : {}),
+    }, result?.actor ?? null);
+    if (story) await stub.deleteStory(id);
   }
+  for (const id of stories.keys()) await stub.deleteStory(id);
 }
