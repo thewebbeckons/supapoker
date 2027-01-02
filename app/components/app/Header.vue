@@ -1,263 +1,59 @@
-<script lang="ts" setup>
-	const { landing = false } = defineProps<{ landing?: boolean }>();
-	const { user, loggedIn, isRegistered, guestRoomId, signOut } = useCurrentUser();
-	const posthog = usePostHog();
-	const route = useRoute();
-	const guestUpgradeRedirect = computed(() => guestRoomId.value
-		? `/rooms/${guestRoomId.value}`
-		: route.fullPath || "/");
-	const isMounted = ref(false);
+<script setup lang="ts">
+const { user, isAdmin, signOut } = useCurrentUser();
+const { data: profile } = useProfile();
 
-	onMounted(() => {
-		isMounted.value = true;
-	});
+const name = computed(() => profile.value?.name || user.value?.name || "Account");
+const avatar = computed(() => ({ src: profile.value?.avatar || undefined, alt: name.value }));
 
-	async function logout() {
-		posthog?.capture("user_logged_out");
-		posthog?.reset();
-		await signOut();
-		await navigateTo("/");
-	}
+const links = computed(() => [
+  { label: "Workspaces", to: "/", icon: "i-lucide-layout-grid" },
+  ...(isAdmin.value ? [{ label: "People", to: "/people", icon: "i-lucide-users" }] : []),
+]);
 
-	const items = [
-		{
-			label: "Rooms",
-			icon: "i-lucide-home",
-			to: "/rooms",
-		},
-	];
-
-	const { data: profile } = useProfile();
-
-	const userName = computed(
-		() =>
-			profile.value?.name || user.value?.name || user.value?.email || "Account",
-	);
-	const userEmail = computed(
-		() => profile.value?.email || user.value?.email || "",
-	);
-	const userAvatar = computed(() => ({
-		src: profile.value?.avatar || user.value?.image || undefined,
-		alt: userName.value,
-	}));
-
-	const userMenuItems = computed(() => [
-		[
-			{
-				label: "Account settings",
-				icon: "i-lucide-settings",
-				to: "/account",
-			},
-		],
-		[
-			{
-				label: "Log out",
-				icon: "i-lucide-log-out",
-				color: "error" as const,
-				onSelect: logout,
-			},
-		],
-	]);
+const menu = computed(() => [
+  // The header hides its links on small screens.
+  links.value.map(link => ({ ...link, class: "sm:hidden" })),
+  [
+    { label: "Account settings", icon: "i-lucide-settings", to: "/account" },
+    { label: "Log out", icon: "i-lucide-log-out", onSelect: signOut },
+  ],
+]);
 </script>
 
 <template>
-	<UHeader
-		:class="{ 'landing-app-header': landing }"
-		:ui="{
-			center: 'hidden sm:flex',
-			toggle: 'sm:hidden',
-			content: 'sm:hidden',
-			overlay: 'sm:hidden',
-		}"
-	>
-		<template #title>
-			<span
-				class="flex items-center gap-2 font-bold text-xl"
-				:style="landing ? { color: '#f4f4f5' } : undefined"
-			>
-				<img
-					src="/logo.svg"
-					alt="SupaPoker Logo"
-					class="h-8 w-8"
-				/>
-				SupaPoker
-			</span>
-			<UBadge
-				color="info"
-				variant="subtle"
-				>Beta</UBadge
-			>
-		</template>
-		<UNavigationMenu
-			v-if="isMounted && isRegistered"
-			:items="items"
-			class="hidden sm:flex"
-		/>
-		<template #right>
-			<div
-				v-if="!isMounted"
-				class="hidden items-center gap-2 sm:flex"
-			>
-				<USkeleton class="h-9 w-24" />
-				<USkeleton class="h-9 w-24" />
-			</div>
-			<div
-				v-else-if="!loggedIn"
-				class="hidden items-center gap-2 sm:flex"
-			>
-				<UButton
-					label="Login"
-					to="/login"
-					variant="outline"
-					color="neutral"
-					:class="{ 'landing-login-button': landing }"
-				/>
-				<UButton
-					label="Sign up"
-					to="/signup"
-					color="primary"
-					:class="{ 'landing-signup-button': landing }"
-				/>
-			</div>
-			<div
-				v-else-if="user?.isAnonymous"
-				class="hidden items-center gap-2 sm:flex"
-			>
-				<UButton
-					v-if="guestRoomId"
-					label="Open room"
-					:to="`/rooms/${guestRoomId}`"
-					variant="ghost"
-					color="neutral"
-				/>
-				<UButton label="Login" :to="{ path: '/login', query: { redirectTo: guestUpgradeRedirect } }" variant="outline" color="neutral" :class="{ 'landing-login-button': landing }" />
-				<UButton label="Sign up" :to="{ path: '/signup', query: { redirectTo: guestUpgradeRedirect } }" color="primary" :class="{ 'landing-signup-button': landing }" />
-			</div>
-			<UDropdownMenu
-				v-else
-				:items="userMenuItems"
-				:content="{ align: 'end', side: 'bottom', sideOffset: 10 }"
-				arrow
-				class="hidden sm:block"
-				:ui="{ content: 'w-72', item: 'h-9' }"
-			>
-				<UButton
-					color="neutral"
-					variant="ghost"
-					class="h-10 gap-2 px-2"
-				>
-					<UAvatar
-						:src="userAvatar.src"
-						:alt="userAvatar.alt"
-						size="sm"
-					/>
-				</UButton>
+  <header class="border-b border-default bg-default">
+    <div class="mx-auto flex h-(--ui-header-height) max-w-3xl items-center gap-4 px-4 sm:px-6">
+      <NuxtLink
+        to="/"
+        aria-label="SupaPoker home"
+        class="flex items-center gap-2.5 font-medium tracking-[-0.02em] text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <img src="/logo.svg" alt="" class="size-6">
+        <span>SupaPoker</span>
+      </NuxtLink>
 
-				<template #content-top>
-					<div class="px-2 py-2">
-						<UUser
-							:name="userName"
-							:description="userEmail"
-							:avatar="userAvatar"
-							size="md"
-						/>
-					</div>
-					<USeparator />
-				</template>
-			</UDropdownMenu>
-		</template>
-		<template #body>
-			<div class="flex min-h-[calc(100dvh-6rem)] flex-col gap-4">
-				<div
-					v-if="!isMounted"
-					class="grid gap-2"
-				>
-					<USkeleton class="h-10 w-full" />
-					<USkeleton class="h-10 w-full" />
-				</div>
-				<div
-					v-else-if="!loggedIn"
-					class="grid gap-2"
-				>
-					<UButton
-						label="Login"
-						to="/login"
-						variant="outline"
-						color="neutral"
-						block
-					/>
-					<UButton
-						label="Sign up"
-						to="/signup"
-						color="primary"
-						block
-					/>
-				</div>
-				<div
-					v-else-if="user?.isAnonymous"
-					class="grid gap-2"
-				>
-					<p class="px-2 text-sm text-neutral-400">Playing as {{ userName }}</p>
-					<UButton v-if="guestRoomId" label="Open room" :to="`/rooms/${guestRoomId}`" color="neutral" variant="ghost" block />
-					<UButton label="Login" :to="{ path: '/login', query: { redirectTo: guestUpgradeRedirect } }" color="neutral" variant="outline" :class="{ 'landing-login-button': landing }" block />
-					<UButton label="Sign up" :to="{ path: '/signup', query: { redirectTo: guestUpgradeRedirect } }" color="primary" :class="{ 'landing-signup-button': landing }" block />
-				</div>
-				<div
-					v-else
-					class="flex flex-1 flex-col gap-3"
-				>
-					<UUser
-						:name="userName"
-						:description="userEmail"
-						:avatar="userAvatar"
-						size="md"
-						class="px-2 pb-2"
-					/>
-					<UNavigationMenu
-						:items="items"
-						orientation="vertical"
-						class="w-full"
-					/>
-					<UButton
-						label="Account settings"
-						icon="i-lucide-settings"
-						to="/account"
-						color="neutral"
-						variant="ghost"
-						block
-						class="justify-start"
-					/>
-					<UButton
-						label="Log out"
-						icon="i-lucide-log-out"
-						color="error"
-						variant="ghost"
-						block
-						class="mt-auto justify-start"
-						@click="logout"
-					/>
-				</div>
-			</div>
-		</template>
-	</UHeader>
+      <nav aria-label="Main" class="hidden items-center gap-1 sm:flex">
+        <UButton
+          v-for="link in links"
+          :key="link.to"
+          :label="link.label"
+          :to="link.to"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          exact
+          active-class="text-highlighted"
+          inactive-class="text-muted"
+        />
+      </nav>
+
+      <UDropdownMenu :items="menu" :content="{ align: 'end' }" :ui="{ content: 'w-56' }">
+        <UButton color="neutral" variant="ghost" class="ms-auto min-w-0 gap-2 px-2" aria-label="Account menu">
+          <UAvatar v-bind="avatar" size="xs" />
+          <span class="max-w-32 truncate text-sm text-toned">{{ name }}</span>
+          <UIcon name="i-lucide-chevron-down" class="size-3.5 shrink-0 text-dimmed" aria-hidden="true" />
+        </UButton>
+      </UDropdownMenu>
+    </div>
+  </header>
 </template>
-
-<style scoped>
-:global(.landing-app-header) {
-	--ui-header-height: 4.5rem;
-	color: #f4f4f5 !important;
-	background: rgba(9, 9, 11, 0.92) !important;
-	border-bottom-color: rgba(255, 255, 255, 0.1) !important;
-	backdrop-filter: blur(18px);
-}
-
-:global(.landing-login-button) {
-	color: #a1a1aa !important;
-	background: transparent !important;
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
-}
-
-:global(.landing-signup-button) { border-radius: 0; }
-
-:global(.landing-app-header button) { color: #a1a1aa; }
-</style>

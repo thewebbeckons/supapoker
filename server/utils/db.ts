@@ -1,15 +1,8 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
-import { db, schema } from "hub:db";
+import { eq } from "drizzle-orm";
+import { db, schema } from "#server/db";
 import type { CurrentUser } from "~/composables/useCurrentUser";
-import type { Player, Room, RoomMetadataState } from "~/types/room";
-import { DEFAULT_CARD_VALUES, isCardDeckId } from "~/utils/card-decks";
 import { requireRoomSessionNamespace } from "./cloudflare";
 
-function toIso(value: Date | string | number | null | undefined) {
-  if (!value) return new Date().toISOString();
-  if (value instanceof Date) return value.toISOString();
-  return new Date(value).toISOString();
-}
 
 /**
  * D1 rejects any statement that binds more than 100 parameters, so multi-row
@@ -69,39 +62,13 @@ export function toRoomSessionHttpError(error: unknown) {
   return error;
 }
 
-export function mapRoom(row: typeof schema.rooms.$inferSelect): Room {
-  let cardValues: string[] = [...DEFAULT_CARD_VALUES];
-  try {
-    const parsed: unknown = JSON.parse(row.cardValues);
-    if (Array.isArray(parsed) && parsed.every(value => typeof value === "string")) {
-      cardValues = parsed;
-    }
-  } catch {
-    // Preserve the original deck for rows created before card styles existed.
-  }
-
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    adminUserId: row.adminUserId,
-    cardDeckId: isCardDeckId(row.cardDeckId) ? row.cardDeckId : "modified-fibonacci",
-    cardValues,
-    activeStoryTitle: row.activeStoryTitle ?? null,
-    createdAt: toIso(row.createdAt),
-    updatedAt: toIso(row.updatedAt),
-    created_at: toIso(row.createdAt),
-    updated_at: toIso(row.updatedAt),
-  };
-}
-
 export function avatarUrlFromPath(path: string | null | undefined, version?: Date | string | number | null) {
   if (!path) return null;
   const url = path.startsWith("http://") || path.startsWith("https://") ? path : `/api/avatars/${path}`;
   if (!version) return url;
 
   const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}t=${encodeURIComponent(toIso(version))}`;
+  return `${url}${separator}t=${encodeURIComponent(new Date(version).toISOString())}`;
 }
 
 export async function ensureProfileForUser(user: Pick<CurrentUser, "id" | "email" | "name" | "image">) {
@@ -128,112 +95,6 @@ export async function ensureProfileForUser(user: Pick<CurrentUser, "id" | "email
   return await db.query.profiles.findFirst({
     where: eq(schema.profiles.userId, user.id),
   });
-}
-
-export async function getRoomById(roomId: string) {
-  const row = await db.query.rooms.findFirst({
-    where: eq(schema.rooms.id, roomId),
-  });
-
-  return row ? mapRoom(row) : null;
-}
-
-export async function isRoomParticipant(roomId: string, userId: string) {
-  const participant = await db.query.roomParticipants.findFirst({
-    where: and(
-      eq(schema.roomParticipants.roomId, roomId),
-      eq(schema.roomParticipants.userId, userId),
-    ),
-  });
-
-  return Boolean(participant);
-}
-
-export async function requireRoom(roomId: string) {
-  const room = await getRoomById(roomId);
-  if (!room) {
-    throw createError({
-      statusCode: 404,
-      message: "Room not found.",
-    });
-  }
-  return room;
-}
-
-export async function requireRoomParticipant(roomId: string, userId: string) {
-  const room = await requireRoom(roomId);
-  const isParticipant = await isRoomParticipant(roomId, userId);
-
-  if (!isParticipant && room.adminUserId !== userId) {
-    throw createError({
-      statusCode: 403,
-      message: "Join this room before accessing it.",
-    });
-  }
-
-  return room;
-}
-
-export async function requireRoomAdmin(roomId: string, userId: string) {
-  const room = await requireRoomParticipant(roomId, userId);
-  if (room.adminUserId !== userId) {
-    throw createError({
-      statusCode: 403,
-      message: "Only the room admin can do that.",
-    });
-  }
-  return room;
-}
-
-export async function listRoomPlayers(roomId: string, adminUserId: string): Promise<Player[]> {
-  const participants = await db
-    .select()
-    .from(schema.roomParticipants)
-    .where(eq(schema.roomParticipants.roomId, roomId))
-    .orderBy(asc(schema.roomParticipants.joinedAt));
-
-  const userIds = Array.from(new Set([
-    adminUserId,
-    ...participants.map(participant => participant.userId),
-  ]));
-
-  const idChunks = chunk(userIds, D1_MAX_BOUND_PARAMETERS - 10);
-  const [profileChunks, userChunks] = await Promise.all([
-    Promise.all(idChunks.map(ids =>
-      db.select().from(schema.profiles).where(inArray(schema.profiles.userId, ids)))),
-    Promise.all(idChunks.map(ids =>
-      db
-        .select({ id: schema.user.id, isAnonymous: schema.user.isAnonymous })
-        .from(schema.user)
-        .where(inArray(schema.user.id, ids)))),
-  ]);
-  const profiles = profileChunks.flat();
-  const users = userChunks.flat();
-
-  const profileMap = new Map(profiles.map(profile => [profile.userId, profile]));
-  const anonymousMap = new Map(users.map(user => [user.id, user.isAnonymous === true]));
-
-  return userIds.map((userId) => {
-    const profile = profileMap.get(userId);
-    return {
-      id: userId,
-      name: profile?.name ?? "Unknown user",
-      avatar: avatarUrlFromPath(profile?.avatarPath, profile?.updatedAt) ?? `https://api.dicebear.com/7.x/avataaars/svg?seed=${userId}`,
-      isModerator: userId === adminUserId,
-      isOnline: false,
-      isAnonymous: anonymousMap.get(userId) ?? false,
-    };
-  });
-}
-
-export async function getRoomMetadataSnapshot(roomId: string): Promise<RoomMetadataState> {
-  const room = await requireRoom(roomId);
-  const players = await listRoomPlayers(roomId, room.adminUserId);
-
-  return {
-    room,
-    players,
-  };
 }
 
 export function getRoomSessionStub(event: Parameters<typeof requireRoomSessionNamespace>[0], roomId: string) {

@@ -1,9 +1,9 @@
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
 import { z } from "zod";
 
 const avatarPathSchema = z
   .string()
-  .regex(/^[A-Za-z0-9_-]+\/avatar\.(gif|jpg|png|webp)$/, "Avatar path must be an uploaded avatar path.");
+  .regex(/^[A-Za-z0-9_-]+\/avatar\.webp$/, "Avatar path must be an uploaded avatar path.");
 
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -11,7 +11,7 @@ const profileSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const user = await requireRegisteredAppUser(event);
+  const user = await requireAppUser(event);
   const body = await readValidatedBody(event, profileSchema.parse);
   if (body.avatarPath && !body.avatarPath.startsWith(`${user.id}/`)) {
     throw createError({ statusCode: 400, message: "Avatar path must be an uploaded avatar path." });
@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, message: "Unable to update profile." });
   }
 
-  await syncUserRoomSessions(event, user.id);
+  await syncUserRoomSessions(event, user);
 
   return {
     userId: profile.userId,

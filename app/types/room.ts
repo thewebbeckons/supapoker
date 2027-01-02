@@ -7,15 +7,9 @@ export type VotesMap = Record<string, string>
 export interface Room {
     id: string
     name: string
-    description: string | null
-    adminUserId: string
     cardDeckId: CardDeckId
     cardValues: string[]
     activeStoryTitle: string | null
-    createdAt: string
-    updatedAt: string
-    created_at: string
-    updated_at: string
 }
 
 export interface Story {
@@ -45,18 +39,9 @@ export interface Player {
     id: string
     name: string
     avatar: string
-    isModerator: boolean
     isOnline: boolean
-    isAnonymous: boolean
 }
 
-export interface TransferCandidate {
-    id: string
-    name: string
-    avatar: string
-    isOnline: boolean
-    isAnonymous: boolean
-}
 
 export interface ConnectedRoomUser {
     id: string

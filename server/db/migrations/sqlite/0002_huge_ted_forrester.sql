@@ -1,1 +1,0 @@
-CREATE INDEX `stories_room_id_idx` ON `stories` (`room_id`);

@@ -3,7 +3,31 @@
 	"name": "supapoker",
 	"compatibility_date": "2026-06-14",
 	"compatibility_flags": ["nodejs_compat"],
-	"upload_source_maps": true,
+	// Built by `pnpm build`.
+	"main": ".output/server/index.mjs",
+	"no_bundle": true,
+	"base_dir": ".output/server",
+	"rules": [{ "type": "ESModule", "globs": ["**/*.mjs", "**/*.js"] }],
+	"find_additional_modules": true,
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".output/public",
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "supapoker",
+			// Placeholder. The deploy button replaces it with your database's id.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "server/db/migrations",
+		},
+	],
+	"r2_buckets": [
+		{
+			"binding": "AVATARS",
+			"bucket_name": "supapoker-avatars",
+		},
+	],
 	"durable_objects": {
 		"bindings": [
 			{
@@ -18,27 +42,7 @@
 			"new_sqlite_classes": ["RoomSession"],
 		},
 	],
-	"triggers": {
-		"crons": ["17 3 * * *"],
-	},
-	"vars": {
-		"NUXT_PUBLIC_SITE_URL": "https://supapoker.dev",
-		"EMAIL_FROM": "SupaPoker <noreply@supapoker.dev>",
-		"NUXT_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_t79D8ei55hujfXtZSbAUCt7ifMwMLr6Y5J8KYtZmELXC",
-		"NUXT_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
-		// Server-side evlog drain. PostHog Logs authenticates with the project
-		// token, so this is the same public value as the token above.
-		"NUXT_POSTHOG_API_KEY": "phc_t79D8ei55hujfXtZSbAUCt7ifMwMLr6Y5J8KYtZmELXC",
-		"NUXT_POSTHOG_HOST": "https://us.i.posthog.com",
-		"NUXT_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAD9x4R-ooXziLQkM",
-	},
 	"observability": {
-		"logs": {
-			"enabled": true,
-			"invocation_logs": true,
-		},
-		"traces": {
-			"enabled": true,
-		},
+		"enabled": true,
 	},
 }

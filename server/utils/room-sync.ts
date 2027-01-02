@@ -1,60 +1,41 @@
 import type { H3Event } from "h3";
 import { eq } from "drizzle-orm";
-import { useLogger } from "evlog";
-import { db, schema } from "hub:db";
+import { db, schema } from "#server/db";
+import type { RoomMetadataState } from "~/types/room";
 
-export async function syncRoomSession(event: H3Event, roomId: string) {
-  const stub = getRoomSessionStub(event, roomId);
+export async function pokerMetadata(workspaceId: string): Promise<RoomMetadataState> {
+  const [row] = await db.select({ name: schema.workspaces.name, table: schema.pokerTables })
+    .from(schema.workspaces).innerJoin(schema.pokerTables, eq(schema.workspaces.id, schema.pokerTables.workspaceId))
+    .where(eq(schema.workspaces.id, workspaceId));
+  if (!row) return { room: null, players: [] };
+  const ids = (await listWorkspaceAccess(workspaceId)).filter(m => m.role !== "requester").map(m => m.userId);
+  const people = await loadPeople(ids);
+  return {
+    room: {
+      id: workspaceId, name: row.name, cardDeckId: row.table.cardDeckId, cardValues: row.table.cardValues,
+      activeStoryTitle: null,
+    },
+    players: [...people.values()].map(p => ({ ...p, avatar: p.avatar ?? "", isOnline: false })),
+  };
+}
+
+export async function syncRoomSession(event: H3Event, workspaceId: string) {
+  const stub = getRoomSessionStub(event, workspaceId);
   const sequence = await stub.beginMetadataSync();
-  const metadata = await getRoomMetadataSnapshot(roomId);
+  const metadata = await pokerMetadata(workspaceId);
   await stub.commitMetadataSync(sequence, metadata);
   return metadata;
 }
 
-export async function syncUserRoomSessions(event: H3Event, userId: string) {
-  const [participantRows, adminRows] = await Promise.all([
-    db
-      .select({ roomId: schema.roomParticipants.roomId })
-      .from(schema.roomParticipants)
-      .where(eq(schema.roomParticipants.userId, userId)),
-    db
-      .select({ roomId: schema.rooms.id })
-      .from(schema.rooms)
-      .where(eq(schema.rooms.adminUserId, userId)),
-  ]);
-
-  const roomIds = new Set([
-    ...participantRows.map(row => row.roomId),
-    ...adminRows.map(row => row.roomId),
-  ]);
-
-  await Promise.all([...roomIds].map(roomId => syncRoomSession(event, roomId)));
+/** Pushes current names and access to each table, and disconnects anyone who lost it. */
+export async function syncRoomSessions(event: H3Event, workspaceIds: Iterable<string>) {
+  const results = await Promise.allSettled([...workspaceIds].map(id => syncRoomSession(event, id)));
+  for (const result of results) {
+    if (result.status === "rejected") console.error("Couldn't sync a poker table", result.reason);
+  }
 }
 
-/**
- * Mirrors minimal room summary fields (`activeStoryTitle` and `updatedAt`) to
- * D1 off the critical path so `/rooms` stays fresh without ever blocking or
- * failing realtime room mutations.
- */
-export function scheduleRoomSummaryUpdate(
-  event: H3Event,
-  roomId: string,
-  summary: { activeStoryTitle?: string | null } = {},
-) {
-  const log = useLogger(event);
-  const update = db
-    .update(schema.rooms)
-    .set({
-      ...(summary.activeStoryTitle !== undefined ? { activeStoryTitle: summary.activeStoryTitle } : {}),
-      updatedAt: new Date(),
-    })
-    .where(eq(schema.rooms.id, roomId))
-    .catch((error: unknown) => {
-      log.error(
-        error instanceof Error ? error : String(error),
-        { operation: "room.summary.d1-sync", roomId },
-      );
-    });
-
-  event.waitUntil(update);
+export async function syncUserRoomSessions(event: H3Event, user: Parameters<typeof listWorkspacesFor>[0]) {
+  const workspaces = await listWorkspacesFor(user);
+  await syncRoomSessions(event, workspaces.filter(w => w.role !== "requester").map(w => w.id));
 }

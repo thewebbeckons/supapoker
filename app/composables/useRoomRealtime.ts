@@ -53,7 +53,6 @@ export function useRoomRealtime(
   isEnabled: Ref<boolean> = ref(true),
 ): RoomRealtimeSession {
   const requestUrl = useRequestURL();
-  const { homePath, refresh: refreshCurrentUser } = useCurrentUser();
   const resolvedRoomId = computed(() => toValue(roomId));
   const room = ref<Room | null>(null);
   const stories = ref<Story[]>([]);
@@ -76,7 +75,7 @@ export function useRoomRealtime(
 
   function websocketUrl(id: string) {
     const protocol = requestUrl.protocol === "https:" ? "wss:" : "ws:";
-    return `${protocol}//${requestUrl.host}/api/rooms/${encodeURIComponent(id)}/socket`;
+    return `${protocol}//${requestUrl.host}/api/workspaces/${encodeURIComponent(id)}/poker/socket`;
   }
 
   function clearReconnectTimer() {
@@ -85,10 +84,10 @@ export function useRoomRealtime(
     reconnectTimer = null;
   }
 
-  /** The room is gone: refresh guest ownership, then leave for the right home. */
   async function leaveRoom() {
-    await refreshCurrentUser();
-    await navigateTo(homePath.value);
+    // The workspace is gone, or access to it is.
+    await refreshNuxtData("workspaces");
+    await navigateTo("/");
   }
 
   function clearHeartbeat() {
@@ -176,7 +175,7 @@ export function useRoomRealtime(
     const revisionAtStart = latestRevision;
 
     try {
-      const snapshot = await $fetch<RoomRealtimeSnapshot>(`/api/rooms/${id}/snapshot`);
+      const snapshot = await $fetch<RoomRealtimeSnapshot>(`/api/workspaces/${id}/poker/snapshot`);
       if (requestId !== refreshRequestId
         || id !== resolvedRoomId.value
         || !isEnabled.value
@@ -199,7 +198,7 @@ export function useRoomRealtime(
         clearReconnectTimer();
         status.value = "disconnected";
       }
-      error.value = "Unable to synchronize the room.";
+      error.value = "Unable to synchronize the table.";
     }
   }
 
@@ -271,7 +270,7 @@ export function useRoomRealtime(
 
       socket = null;
       clearHeartbeat();
-      if (event.code === ROOM_DELETED_CLOSE_CODE) {
+      if (event.code === ROOM_DELETED_CLOSE_CODE || event.code === 4003) {
         shouldReconnect = false;
         status.value = "disconnected";
         void leaveRoom();

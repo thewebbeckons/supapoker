@@ -1,0 +1,25 @@
+{
+  "name": "supapoker-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt generate",
+    "typecheck": "nuxi typecheck",
+    "deploy": "pnpm build && wrangler deploy --config wrangler.jsonc",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@nuxt/ui": "^4.8.2",
+    "nuxt": "4.5.1",
+    "vue": "latest",
+    "vue-router": "latest"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.82",
+    "@types/node": "^26.0.1",
+    "vue-tsc": "^3.3.5",
+    "wrangler": "^4.107.0"
+  },
+  "packageManager": "pnpm@11.9.0"
+}

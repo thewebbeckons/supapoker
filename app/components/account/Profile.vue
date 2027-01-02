@@ -71,33 +71,61 @@ function onAvatarUpdate(url: string | null) {
 </script>
 
 <template>
-  <UCard>
-    <template #header>
-      <h2 class="text-xl font-semibold">Profile</h2>
-      <p class="text-sm text-neutral-500">Update your personal information</p>
-    </template>
+  <section aria-labelledby="profile-heading" class="border border-default bg-muted">
+    <div class="border-b border-default bg-elevated px-6 py-4">
+      <h2 id="profile-heading" class="text-base font-medium text-highlighted">Profile</h2>
+      <p class="mt-0.5 text-sm text-muted">Update your personal information.</p>
+    </div>
 
-    <UForm v-slot="{ loading }" :schema="profileSchema" :state="profileState" @submit="onProfileSubmit" class="text-sm space-y-4">
-      <UFormField name="name" label="Name" description="What you want others to call you." required class="flex max-sm:flex-col justify-between items-start gap-4">
-        <UInput v-model="profileState.name" autocomplete="off" trailing-icon="i-lucide-user" />
-      </UFormField>
-      <USeparator />
-      <UFormField name="email" label="Email" description="Your email address." class="flex max-sm:flex-col justify-between items-start gap-4">
-        <UInput v-model="profileState.email" variant="subtle" autocomplete="off" trailing-icon="i-lucide-at-sign" disabled />
-      </UFormField>
-      <USeparator />
-      <UFormField name="avatar" label="Avatar" description="JPG, GIF, WebP, or PNG up to 10MB. Images are resized before upload." class="flex max-sm:flex-col justify-between sm:items-center gap-4">
-        <AccountAvatarUpload :model-value="avatarUrl" @update:model-value="onAvatarUpdate" :name="profileState.name" />
-      </UFormField>
-      <div class="flex justify-end pt-4">
+    <UForm
+      v-slot="{ loading }"
+      :schema="profileSchema"
+      :state="profileState"
+      class="divide-y divide-default text-sm"
+      @submit="onProfileSubmit"
+    >
+      <div class="px-6 py-5">
+        <UFormField
+          name="name"
+          label="Name"
+          description="What you want others to call you."
+          required
+          class="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"
+        >
+          <UInput v-model="profileState.name" autocomplete="off" trailing-icon="i-lucide-user" class="w-full sm:w-64" />
+        </UFormField>
+      </div>
+
+      <div class="px-6 py-5">
+        <UFormField
+          name="email"
+          label="Email"
+          description="Your account email address."
+          class="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"
+        >
+          <UInput v-model="profileState.email" variant="subtle" autocomplete="off" trailing-icon="i-lucide-at-sign" disabled class="w-full sm:w-64" />
+        </UFormField>
+      </div>
+
+      <div class="px-6 py-5">
+        <UFormField
+          name="avatar"
+          label="Avatar"
+          description="JPG, GIF, WebP, or PNG up to 10MB. Images are resized before upload."
+          class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
+        >
+          <AccountAvatarUpload :model-value="avatarUrl" :name="profileState.name" @update:model-value="onAvatarUpdate" />
+        </UFormField>
+      </div>
+
+      <div class="flex justify-end bg-elevated px-6 py-4">
         <UButton
           type="submit"
-          :label="loading ? 'Making it official…' : 'Save changes'"
+          :label="loading ? 'Saving changes…' : 'Save changes'"
           :loading="loading"
-          color="neutral"
-          variant="solid"
+          color="primary"
         />
       </div>
     </UForm>
-  </UCard>
+  </section>
 </template>

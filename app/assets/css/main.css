@@ -1,28 +1,93 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-@theme {
-  --font-sans: "JetBrains Mono", monospace;
+/*
+ * Near-black surfaces separated by hairlines, light type set tight, one
+ * electric blue, and mono reserved for machine-made values (refs, counts,
+ * durations, branches). Corners are square; primary actions get a cut corner.
+ */
+@theme static {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+
+  --color-signal-50: #f4f8fe;
+  --color-signal-100: #ddeafe;
+  --color-signal-200: #bdd6fe;
+  --color-signal-300: #a0c4ff;
+  --color-signal-400: #6ea4fe;
+  --color-signal-500: #4087fd;
+  --color-signal-600: #096af7;
+  --color-signal-700: #0251c2;
+  --color-signal-800: #0a3f8f;
+  --color-signal-900: #0d2f66;
+  --color-signal-950: #0a1a38;
 }
 
 :root {
   --ui-radius: 0;
+  --ui-header-height: 3.5rem;
+  --ease-signal: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: dark;
 }
 
 .dark {
   --ui-primary: var(--ui-color-primary-500);
-  --ui-text-dimmed: #62626c;
-  --ui-text-muted: #8b8b95;
-  --ui-text-toned: #a1a1aa;
-  --ui-text: #d4d4d8;
-  --ui-text-highlighted: #f5f5f7;
-  --ui-bg: #09090b;
-  --ui-bg-muted: #0d0d10;
-  --ui-bg-elevated: #101014;
-  --ui-bg-accented: #18181b;
-  --ui-border: rgb(255 255 255 / 11%);
-  --ui-border-muted: rgb(255 255 255 / 7%);
-  --ui-border-accented: rgb(255 255 255 / 16%);
-  --ui-border-inverted: #f5f5f7;
+  --ui-text-dimmed: #74747e;
+  --ui-text-muted: #8e8e98;
+  --ui-text-toned: #babac3;
+  --ui-text: #d4d4d9;
+  --ui-text-highlighted: #ededf0;
+  --ui-text-inverted: #0c0d10;
+  --ui-bg: #08080a;
+  --ui-bg-muted: #0d0e0f;
+  --ui-bg-elevated: #111214;
+  --ui-bg-accented: #191b1e;
+  --ui-bg-inverted: #e9eaed;
+  --ui-border: #232428;
+  --ui-border-muted: #1a1b1e;
+  --ui-border-accented: #3a3c41;
+  --ui-border-inverted: #ededf0;
+}
+
+@layer base {
+  body {
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.03em;
+  }
+}
+
+/* Cut top-left corner. The clip hides outlines, so focus is drawn inside. */
+@utility plate {
+  --cut: 7px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
+
+  &:focus-visible {
+    outline: 2px solid var(--color-signal-600);
+    outline-offset: -4px;
+  }
+}
+
+/* Large headings: regular weight, very tight. */
+@utility display {
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+/* Fine dot texture for empty states and quiet panels. */
+@utility dotted {
+  background-image: radial-gradient(rgb(255 255 255 / 9%) 0.65px, transparent 0.9px);
+  background-size: 6px 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

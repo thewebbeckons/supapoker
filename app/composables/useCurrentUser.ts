@@ -1,55 +1,42 @@
+import type { AccountRole } from "#shared/utils/planning";
+
 export interface CurrentUser {
   id: string;
   email: string;
   name: string;
   image?: string | null;
-  emailVerified?: boolean;
-  isAnonymous: boolean;
+  role: AccountRole;
+}
+
+interface Session {
+  user: CurrentUser | null;
+  organizationName: string | null;
 }
 
 export function useCurrentUser() {
   const user = useState<CurrentUser | null>("current-user", () => null);
+  const organizationName = useState<string | null>("organization-name", () => null);
   const ready = useState("current-user-ready", () => false);
-  const guestRoomId = useState<string | null>("current-user-guest-room", () => null);
-  const fetchSession = import.meta.server ? useRequestFetch() : $fetch;
 
   const loggedIn = computed(() => Boolean(user.value));
-  const isRegistered = computed(() => Boolean(user.value && !user.value.isAnonymous));
-  /** Where to send someone leaving a room: guests have no rooms dashboard. */
-  const homePath = computed(() => isRegistered.value ? "/rooms" : "/");
+  /** Servers enforce this again. */
+  const isAdmin = computed(() => user.value?.role === "admin");
 
   async function refresh() {
-    try {
-      const session = await fetchSession<{ user: CurrentUser | null; guestRoomId: string | null }>("/api/session");
-      user.value = session.user;
-      guestRoomId.value = session.guestRoomId;
-    } catch {
-      user.value = null;
-      guestRoomId.value = null;
-    } finally {
-      ready.value = true;
-    }
+    const session = await $fetch<Session>("/api/session");
+    user.value = session.user;
+    organizationName.value = session.organizationName;
+    ready.value = true;
   }
 
   async function signOut() {
     await authClient.signOut();
     user.value = null;
-    guestRoomId.value = null;
-    ready.value = true;
+    organizationName.value = null;
+    // Workspace data belongs to the account that just left.
+    clearNuxtData();
+    await navigateTo("/login");
   }
 
-  if (import.meta.client && !ready.value) {
-    void refresh();
-  }
-
-  return {
-    user,
-    ready,
-    loggedIn,
-    isRegistered,
-    homePath,
-    guestRoomId,
-    refresh,
-    signOut,
-  };
+  return { user, organizationName, ready, loggedIn, isAdmin, refresh, signOut };
 }

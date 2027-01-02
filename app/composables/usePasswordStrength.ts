@@ -2,11 +2,11 @@ export const usePasswordStrength = (password: Ref<string>) => {
     const passwordStrength = computed(() => {
         const pwd = password.value
         return [
-            { label: 'Min. 8 chars', met: pwd.length >= 8 },
-            { label: 'Uppercase', met: /[A-Z]/.test(pwd) },
-            { label: 'Lowercase', met: /[a-z]/.test(pwd) },
+            { label: '8 or more characters', met: pwd.length >= 8 },
+            { label: 'Uppercase letter', met: /[A-Z]/.test(pwd) },
+            { label: 'Lowercase letter', met: /[a-z]/.test(pwd) },
             { label: 'Number', met: /[0-9]/.test(pwd) },
-            { label: 'Special char', met: /[^A-Za-z0-9]/.test(pwd) }
+            { label: 'Symbol', met: /[^A-Za-z0-9]/.test(pwd) }
         ]
     })
 
